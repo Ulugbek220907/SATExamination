@@ -52,7 +52,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md). There is no code yet.
   ([a university's copy](https://tuit.uz/ru/post/sat-sertifikati-bilan-qoshimcha-davlat-grantiga-qabul)): full-time
   programmes with maths and a foreign language; extra places equal to 50% of the programme's quota; applicants ranked by
   score over up to 5 choices; result sent by 25 June 2026. So 1200 lets you compete, it does not promise a place.
-- The 2027/2028 details were not looked up. Find them before the site states a deadline or a number of places.
+- The 2027/2028 details: one search on 24 Dec 2026 found nothing. Find them before the site states a deadline or a number of places.
   gov.uz refuses automated reading (403), so the owner may need to open it.
 - So the natural goal to build around is "reach 1200".
 

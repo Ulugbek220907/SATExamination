@@ -44,6 +44,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .hero h1 { font-size: clamp(3.4rem, 1rem + 11vw, 10.5rem); line-height: .92; letter-spacing: -0.045em; }
 .hero .lead { margin-top: 20px; max-width: 34ch; }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 28px; color: var(--muted); }
+.other { margin-top: 14px; } .other button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .act + .x-error { margin-top: 12px; }
 .bars { display: flex; align-items: flex-end; gap: clamp(3px, .6vw, 10px); height: clamp(110px, 26vh, 300px); }
 .bars i { flex: 1; height: var(--h); background: color-mix(in oklch, var(--hue) var(--p), #c4c3bb); transform-origin: bottom; animation: grow .8s cubic-bezier(.22, 1, .36, 1) var(--d) backwards; }

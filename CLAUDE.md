@@ -13,7 +13,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Server and API; a module's questions leave it only after Begin, answers only after the last module | `server.py` |
 | Test files: format, checks, what the browser may see | `exam/content.py` |
 | Marking of typed answers by value | `exam/marking.py` |
-| Question markup: `$...$` maths to MathML, graphs to SVG, no library to download | `exam/markup.py` |
+| Question markup: `$...$` maths to MathML, xy-graphs and bar graphs to SVG, `[[...]]` underlined; no library to download | `exam/markup.py` |
 | Attempts (SQLite now; Supabase tables are ready but nothing reads them yet) | `exam/store.py`, `supabase/schema.sql` |
 | Exam screen, home and results, scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
 | All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
@@ -25,7 +25,8 @@ in SQLite. Tests are added there as Secret Files (`CONTENT_DIR=/etc/secrets`, 1 
 
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
-the new Supabase project when it exists.
+the new Supabase project when it exists. Test 1 (`test-1.json`, the first module of each section, 49 questions) is kept the same way in
+the private artifact "SATuration Test 1"; the second modules are not written yet.
 
 ## Decided by the owner on 24 Dec 2026
 - Working name **SATuration**, set in one place, `SITE_NAME`. The final name and domain are settled before launch, with the

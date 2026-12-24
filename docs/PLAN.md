@@ -1,6 +1,6 @@
 # SAT sayti: reja
 
-**Hozirgi bosqich: 1.** 10 ta savol va imtihon ekrani tayyor, egasi ko'rib chiqadi. Har bosqich tugaganda shu qator va belgilar yangilanadi.
+**Hozirgi bosqich: 2.** To'liq testning birinchi 49 ta savoli yozildi, egasi ko'rib chiqadi. Har bosqich tugaganda shu qator va belgilar yangilanadi.
 
 **Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn topildi: [578-son qaror, 1-ilova, 42-band](https://lex.uz/uz/docs/-7726569). 1200 ball tanlovda qatnashish huquqini beradi, joyni kafolatlamaydi).
 
@@ -24,6 +24,8 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 **Egasi tekshiradi:** savollar haqiqiy SAT'ga o'xshaydimi? Yoqmasa, shu yerda tuzatamiz, 98 ta savol yozib bo'lgandan keyin emas.
 
 ## 2. To'liq test
+- [x] Birinchi modullar: 49 savol (27 Reading and Writing, 22 Math), javoblari ikki marta tekshirilgan. Egasi ko'rib chiqadi
+- [ ] Ikkinchi modullar: osonrog'i va qiyinrog'i, 98 savol
 - [ ] Har bo'limga 3 ta modul: birinchisi, osonroq ikkinchisi, qiyinroq ikkinchisi. Jami 147 savol (81 Reading and Writing, 66 Math); o'quvchi ulardan 98 tasini ishlaydi
 - [ ] Ikkinchi modulni server tanlaydi
 - [ ] Taymer, savollar xaritasi, belgilash, variantni o'chirish, kalkulyator, formulalar varag'i

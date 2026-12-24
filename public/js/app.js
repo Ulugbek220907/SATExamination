@@ -22,14 +22,21 @@
       <div class="marks" aria-hidden="true"><span>400</span><b>1200</b><span>1600</span></div></div>`;
   }
 
+  /** One main button for the longest test; the others are quiet links below it. */
+  function offer(tests, open) {
+    if (open) return '<p class="act"><button class="btn big" data-a="resume">Continue your test</button></p>';
+    const about = (t) => `${t.questions} questions, ${t.minutes} minutes`;
+    return `<p class="act"><button class="btn big" data-a="start" data-test="${esc(tests[0].id)}">Start the test</button><span>${about(tests[0])}. No sign-up.</span></p>
+      ${tests.slice(1).map((t) => `<p class="other"><button data-a="start" data-test="${esc(t.id)}">Or a short one: ${about(t)}</button></p>`).join("")}`;
+  }
+
   async function home() {
     document.body.classList.remove("in-exam");
-    const test = config.tests[0], open = store.get(CURRENT);
+    const tests = [...config.tests].sort((a, b) => b.questions - a.questions), test = tests[0], open = store.get(CURRENT);
     app.innerHTML = `<div class="page">${head()}<main>
       <section class="panel hero"><div class="hero-in"><div><h1>Reach 1200.</h1>
         <p class="lead">Practice for the digital SAT® exam. Every answer is explained.</p>
-        ${test ? `<p class="act"><button class="btn big" data-a="${open ? "resume" : "start"}">${open ? "Continue your test" : "Start the sample"}</button>
-          <span>${test.questions} questions, ${test.minutes} minutes. No sign-up.</span></p>` : "<p>The first test is on its way.</p>"}
+        ${test ? offer(tests, open) : "<p>The first test is on its way.</p>"}
         <p class="x-error" role="alert"></p></div>${scale()}</div></section>
       <section class="panel"><div class="wrap two"><h2>What the real exam asks of you</h2><dl class="rows">
         <div><dt>Reading and Writing</dt><dd>54 questions<br>64 minutes</dd></div><div><dt>Math</dt><dd>44 questions<br>70 minutes</dd></div>
@@ -57,7 +64,7 @@
     const areas = new Map();
     r.items.forEach((q) => { const a = areas.get(q.area) || { section: q.section, right: 0, of: 0 }; a.of += 1; a.right += q.correct ? 1 : 0; areas.set(q.area, a); });
     app.querySelector("main").innerHTML = `<h1><span class="big-n">${r.right}</span> of ${r.total} correct</h1>
-      <p class="lead">${r.total} questions are too few to estimate a score. Use them to see which areas need work.</p>
+      <p class="lead">This is not a full test, so there is no score estimate. Use it to see which areas need work.</p>
       <h2>By area</h2><ul class="areas">${[...areas].map(([name, a]) => `<li><span>${esc(name)}</span><span class="dots" aria-hidden="true">${"<i class=on></i>".repeat(a.right)}${"<i></i>".repeat(a.of - a.right)}</span><b>${a.right} of ${a.of}</b></li>`).join("")}</ul>
       <h2>Your answers</h2><div class="answers">${r.items.map(item).join("")}</div>
       <p><button class="btn" data-a="home">Back to the start</button></p>`;
@@ -85,7 +92,7 @@
       if (b.dataset.a === "home") return home();
       if (b.dataset.a === "start") {
         b.disabled = true;
-        const state = await api.start(config.tests[0].id);
+        const state = await api.start(b.dataset.test);
         store.set(CURRENT, state.id);
         show(state);
       }

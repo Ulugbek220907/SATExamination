@@ -7,6 +7,7 @@
 **Birinchi versiya:** bitta to'liq bepul test. To'lov, reklama va ko'p testlar keyin.
 
 ## 0. Kelishib olamiz
+- [ ] Repository'ni yopiq (private) qilish: hozir ochiq, savollar va to'g'ri javoblarni hamma ko'ra oladi. GitHub'da Settings → General → Change visibility
 - [ ] Nom va domen (ichida "SAT" so'zi bo'lmaydi, u College Board savdo belgisi)
 - [ ] TestDay bilan bir oila bo'lib ko'rinadimi yoki alohida brendmi. Taklif: dizayni o'xshash, nomi alohida
 - [ ] Sayt tili. Taklif: test inglizcha, savol izohlari o'zbekcha

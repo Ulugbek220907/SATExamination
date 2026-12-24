@@ -50,6 +50,8 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
 - So the natural goal to build around is "reach 1200".
 
 ## Content rules (the ones that can sink the project)
+- **The repository was public on 24 Dec 2026.** Do not push questions or answer keys until the owner has made it
+  private (check `private` with `gh api repos/Ulugbek220907/SATExamination`).
 - **Write every question ourselves.** College Board does not allow its test material to be reproduced in commercial
   test prep. This includes Bluebook, the question bank and "leaked" tests on Telegram.
 - **Do not feed College Board questions to an AI to rewrite.** One of its pages also refuses use of its questions

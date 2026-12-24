@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import tornado.testing
@@ -79,6 +80,15 @@ class Content(unittest.TestCase):
             t = fixture()
             change(t)
             self.assertIn(message, "; ".join(content.check(t)))
+
+    def test_folder_from_the_host(self):
+        """On Render the tests are secret files, in a folder of their own."""
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(content.load(folder), {})
+            with open(os.path.join(folder, "t.json"), "w", encoding="utf-8") as f:
+                json.dump(fixture(), f)
+            self.assertEqual(list(content.load(folder)), ["t"])
+        self.assertEqual(content.load(folder), {})
 
     def test_questions_are_not_in_git(self):
         """The repository is public. Remove this test only when the owner has made it private."""

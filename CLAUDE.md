@@ -4,13 +4,14 @@ A practice site for the digital SAT for students in Uzbekistan, by the owner of 
 practice). It has no name or domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat. At that point the repository held only these two files.
+Written on 24 Dec 2026 in the TestDay chat, updated the same day with the stage 0 findings. The exam's skills, shares and
+our question plan are in [docs/SPEC.md](docs/SPEC.md). There is no code yet.
 
 ## Two projects, kept apart
 - This chat works on SAT only. TestDay has its own chat, repository (`Ulugbek220907/MockExamination`), Render
   services, database and scheduled tasks. Read its code to reuse it; never change, deploy or post anything there
   from here.
-- To read TestDay's code, attach that repository with read access. Start with its `README.md`, `DESIGN.md`,
+- To read TestDay's code, clone that repository with read access (it is public, checked on 24 Dec 2026). Start with its `README.md`, `DESIGN.md`,
   `PRODUCT.md`, `DEPLOY.md` and `docs/SECURITY.md`.
 - The SAT site gets its own hosting, database, keys and admin token. Never reuse TestDay's.
 
@@ -43,10 +44,16 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
   [how scores are calculated](https://satsuite.collegeboard.org/scores/what-scores-mean/how-scores-calculated).
 
 ## Why students here need it
-- An applicant with 1200 or more can compete for an additional state grant, on full-time bachelor's programmes whose
-  exam subjects are maths and English ([gov.uz](https://gov.uz/en/uzbmb/news/view/174891),
-  [uza.uz](https://uza.uz/ar/posts/sat-sertifikatiga-ega-abituriyentlar-uchun-qoshimcha-davlat-granti-kimlar-imtiyozdan-foydalana-oladi_874799)).
-  This came from search results; open the official text and check the current year before the site says it.
+- **The law, checked on 24 Dec 2026:** Cabinet of Ministers resolution No. 578 of 13 Sep 2025, annex 1, point 42
+  ([lex.uz](https://lex.uz/uz/docs/-7726569), edition of 19 Nov 2026). An applicant with 1200 or more is admitted on an
+  additional state grant to bachelor's programmes whose entrance exams include the certificate's subjects. The result
+  must be sent to the assessment agency electronically, by DI code. Annex 2, point 16 has a similar rule for master's.
+- **The details are set each year by the ministry.** For 2026/2027
+  ([a university's copy](https://tuit.uz/ru/post/sat-sertifikati-bilan-qoshimcha-davlat-grantiga-qabul)): full-time
+  programmes with maths and a foreign language; extra places equal to 50% of the programme's quota; applicants ranked by
+  score over up to 5 choices; result sent by 25 June 2026. So 1200 lets you compete, it does not promise a place.
+- The 2027/2028 details were not looked up. Find them before the site states a deadline or a number of places.
+  gov.uz refuses automated reading (403), so the owner may need to open it.
 - So the natural goal to build around is "reach 1200".
 
 ## Content rules (the ones that can sink the project)
@@ -63,8 +70,11 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
 - **Trademark:** "SAT" must not be in the name, domain or logo. College Board's
   [guidelines](https://privacy.collegeboard.org/copyright-trademark/guidelines) are strict: they say that marketing
   an SAT prep product with the mark needs written permission. Every page that names the exam says that SAT is a
-  trademark of College Board, which is not affiliated with and does not endorse the site. How we use the name in
-  headlines and ads is an open question for the owner, not something to decide silently.
+  trademark of College Board, which is not affiliated with and does not endorse the site. The same page
+  (read on 24 Dec 2026) also rules out the mark in domain names, social media pages, slogans and meta tags, and in
+  Google and Facebook ads, and says an ad for a tutoring company is not fair use. Permission is asked with a form on that
+  page and takes 4 to 6 weeks. How we use the name in headlines and ads is an open question for the owner, not something
+  to decide silently.
 - The exam screen may work like the real one (timer, flags, crossing out options, question map), but uses no College
   Board or Bluebook logos, artwork or text.
 
@@ -84,8 +94,8 @@ build step, tests in one file, Supabase in production and SQLite locally, Render
 | Telegram and Instagram (later) | `mockexam/telegram_*.py`, `instagram_reels.py` |
 
 New here: two-stage modules, formulas and graphs, typed-in Math answers (equivalent forms such as 0.5 and 1/2), a
-calculator. The real test has the Desmos calculator built in; check the licence and price of Desmos's API before
-using it, and propose a free alternative if it costs money.
+calculator. The real test has the Desmos calculator built in. Its API needs our own key, and no official price was found
+(24 Dec 2026); settle this before stage 2, and propose a free alternative if it costs money.
 
 Not needed: recordings, the Speaking examiner, AI marking of essays.
 

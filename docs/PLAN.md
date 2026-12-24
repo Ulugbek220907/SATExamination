@@ -2,19 +2,21 @@
 
 **Hozirgi bosqich: 0.** Har bosqich tugaganda shu qator va belgilar yangilanadi.
 
-**Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn saytga yozishdan oldin tekshiriladi).
+**Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn topildi: [578-son qaror, 1-ilova, 42-band](https://lex.uz/uz/docs/-7726569). 1200 ball tanlovda qatnashish huquqini beradi, joyni kafolatlamaydi).
 
 **Birinchi versiya:** bitta to'liq bepul test. To'lov, reklama va ko'p testlar keyin.
 
 ## 0. Kelishib olamiz
+Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidalari, imtihon talablari, 2027 bahor sanalari. Quyidagilar egasining javobini kutadi.
+
 - [ ] Repository'ni yopiq (private) qilish: hozir ochiq, savollar va to'g'ri javoblarni hamma ko'ra oladi. GitHub'da Settings → General → Change visibility
-- [ ] Nom va domen (ichida "SAT" so'zi bo'lmaydi, u College Board savdo belgisi)
+- [ ] Nom va domen (ichida "SAT" so'zi bo'lmaydi, u College Board savdo belgisi). Taklif: **1200** (1200.uz), zaxirasi **Ball1200** (ball1200.uz). 24.12.2026 da ikkala domen ham DNS'da yo'q edi, ya'ni bo'sh bo'lishi mumkin; aniq javobni va narxni registrator beradi
 - [ ] TestDay bilan bir oila bo'lib ko'rinadimi yoki alohida brendmi. Taklif: dizayni o'xshash, nomi alohida
 - [ ] Sayt tili. Taklif: test inglizcha, savol izohlari o'zbekcha
 - [ ] Claude o'z PR'larini testlardan keyin o'zi qo'shaversinmi
 
 ## 1. Namuna: 10 ta savol
-- [ ] College Board'ning ochiq talablarini o'qib, mavzular va ulushlar ro'yxatini tuzish
+- [x] College Board'ning ochiq talablarini o'qib, mavzular va ulushlar ro'yxatini tuzish: [SPEC.md](SPEC.md)
 - [ ] Savol formati va uni tekshiradigan skript
 - [ ] 5 ta Reading and Writing, 5 ta Math savoli: o'zimiz yozgan, javobi isbotlangan, izohi bor
 - [ ] Shu 10 savol ishlaydigan imtihon ekrani, telefon va kompyuterda
@@ -50,4 +52,4 @@
 - [ ] Reels va Telegram
 
 ## Imtihon sanalari (2027 bahor)
-6-mart, 1-may, 5-iyun. Ro'yxatdan o'tish muddatlari: 19-fevral, 16-aprel, 21-may. E'lon qilishdan oldin [College Board sahifasida](https://satsuite.collegeboard.org/sat/dates-deadlines) qayta tekshiriladi.
+6-mart, 1-may, 5-iyun. Ro'yxatdan o'tish muddatlari: 19-fevral, 16-aprel, 21-may. 24.12.2026 da tekshirildi, to'g'ri. E'lon qilishdan oldin [College Board sahifasida](https://satsuite.collegeboard.org/sat/dates-deadlines) qayta tekshiriladi.

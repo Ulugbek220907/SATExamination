@@ -94,6 +94,8 @@ def _stimulus(q):
         out += _table(q["table"])
     if q.get("graph"):
         out += markup.graph(q["graph"])
+    if q.get("bars"):
+        out += markup.bars(q["bars"])
     out += "".join(f"<p>{markup.inline(p)}</p>" for p in q.get("passage", []))
     if q.get("notes"):
         out += f'<p>{markup.inline(q["notes_intro"])}</p><ul>' + "".join(f"<li>{markup.inline(n)}</li>" for n in q["notes"]) + "</ul>"

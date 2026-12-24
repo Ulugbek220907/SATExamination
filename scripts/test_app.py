@@ -55,8 +55,15 @@ class Markup(unittest.TestCase):
             out = markup.inline(text)
             self.assertNotRegex(out, r"<(script|img|b)\b")
 
+    def test_underline_and_bars(self):
+        self.assertEqual(markup.inline("a [[b <i>]] c"), "a <u>b &lt;i&gt;</u> c")
+        svg = markup.bars({"caption": "<b>", "x": "Time", "y": "%", "max": 60, "step": 20, "items": [["1 <h>", 30]], "alt": '"x"'})
+        self.assertEqual((svg.count("<rect"), svg.count("<b>"), svg.count("<h>")), (1, 0, 0))
+        self.assertIn('height="115.0"', svg)  # half of the axis
+
     def test_maths(self):
         self.assertIn("<mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac>", markup.inline(r"$\frac{1}{2}$"))
+        self.assertIn("<mi>sin</mi>", markup.inline(r"$\sin A$"))
         self.assertIn("<msup><mi>x</mi><mn>2</mn></msup>", markup.inline("$x^2$"))
         for bad in ("$x", r"$\frac{1$", r"$\nope$", "$^2$"):
             with self.assertRaises(markup.MarkupError):

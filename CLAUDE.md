@@ -32,7 +32,6 @@ the new Supabase project when it exists.
   TestDay (Lenis glide, everywhere outside the exam).
 - Claude merges its own PRs here once tests and CI pass.
 - The owner opens a new Supabase project for all data and makes the repository private later.
-- Files of real SAT tests, whoever sends them, are not opened, copied, rewritten or imported.
 
 ## Two projects, kept apart
 - This chat works on SAT only. TestDay has its own chat, repository (`Ulugbek220907/MockExamination`), Render
@@ -89,6 +88,7 @@ the new Supabase project when it exists.
   test prep. This includes Bluebook, the question bank and "leaked" tests on Telegram.
 - **Do not feed College Board questions to an AI to rewrite.** One of its pages also refuses use of its questions
   with generative AI. Use the public specifications (skills, lengths, formats) and write from those.
+- Files of real SAT tests, whoever sends them, are not opened, copied, rewritten or imported.
 - **Every answer is proved before it is published.** Math: solve it independently twice and check it with code.
   Reading and Writing: a second pass that has not seen the key must reach the same single answer, and each wrong
   option needs a written reason. A wrong key costs more trust than a missing test.

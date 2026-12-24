@@ -1,23 +1,25 @@
 # SAT sayti: reja
 
-**Hozirgi bosqich: 0.** Har bosqich tugaganda shu qator va belgilar yangilanadi.
+**Hozirgi bosqich: 1.** 10 ta savol va imtihon ekrani tayyor, egasi ko'rib chiqadi. Har bosqich tugaganda shu qator va belgilar yangilanadi.
 
-**Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn saytga yozishdan oldin tekshiriladi).
+**Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn topildi: [578-son qaror, 1-ilova, 42-band](https://lex.uz/uz/docs/-7726569). 1200 ball tanlovda qatnashish huquqini beradi, joyni kafolatlamaydi).
 
 **Birinchi versiya:** bitta to'liq bepul test. To'lov, reklama va ko'p testlar keyin.
 
 ## 0. Kelishib olamiz
+Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidalari, imtihon talablari, 2027 bahor sanalari. Repository'ni yopish egasida qoldi.
+
 - [ ] Repository'ni yopiq (private) qilish: hozir ochiq, savollar va to'g'ri javoblarni hamma ko'ra oladi. GitHub'da Settings → General → Change visibility
-- [ ] Nom va domen (ichida "SAT" so'zi bo'lmaydi, u College Board savdo belgisi)
-- [ ] TestDay bilan bir oila bo'lib ko'rinadimi yoki alohida brendmi. Taklif: dizayni o'xshash, nomi alohida
-- [ ] Sayt tili. Taklif: test inglizcha, savol izohlari o'zbekcha
-- [ ] Claude o'z PR'larini testlardan keyin o'zi qo'shaversinmi
+- [x] Vaqtinchalik nom: **SATuration**. Yakuniy nom va domen sayt ochilishidan oldin hal qilinadi
+- [x] Dizayni TestDay'ga o'xshash, nomi alohida
+- [x] Sayt tili: hammasi inglizcha, izohlar ham
+- [x] Claude o'z PR'larini testlardan keyin o'zi qo'shadi
 
 ## 1. Namuna: 10 ta savol
-- [ ] College Board'ning ochiq talablarini o'qib, mavzular va ulushlar ro'yxatini tuzish
-- [ ] Savol formati va uni tekshiradigan skript
-- [ ] 5 ta Reading and Writing, 5 ta Math savoli: o'zimiz yozgan, javobi isbotlangan, izohi bor
-- [ ] Shu 10 savol ishlaydigan imtihon ekrani, telefon va kompyuterda
+- [x] College Board'ning ochiq talablarini o'qib, mavzular va ulushlar ro'yxatini tuzish: [SPEC.md](SPEC.md)
+- [x] Savol formati va uni tekshiradigan skript
+- [x] 5 ta Reading and Writing, 5 ta Math savoli: o'zimiz yozgan, javobi isbotlangan, izohi bor
+- [x] Shu 10 savol ishlaydigan imtihon ekrani, telefon va kompyuterda
 
 **Egasi tekshiradi:** savollar haqiqiy SAT'ga o'xshaydimi? Yoqmasa, shu yerda tuzatamiz, 98 ta savol yozib bo'lgandan keyin emas.
 
@@ -33,6 +35,7 @@
 - [ ] 1200 gacha nima yetishmayotgani
 
 ## 4. Saytga chiqarish
+- [ ] Yangi Supabase bazasi: egasi ochadi, savollar va natijalar shu yerda turadi (jadvallar tayyor: `supabase/schema.sql`)
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [ ] Kirish: email kodi va Google. Birinchi test ro'yxatdan o'tmasdan ochiladi
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv
@@ -50,4 +53,4 @@
 - [ ] Reels va Telegram
 
 ## Imtihon sanalari (2027 bahor)
-6-mart, 1-may, 5-iyun. Ro'yxatdan o'tish muddatlari: 19-fevral, 16-aprel, 21-may. E'lon qilishdan oldin [College Board sahifasida](https://satsuite.collegeboard.org/sat/dates-deadlines) qayta tekshiriladi.
+6-mart, 1-may, 5-iyun. Ro'yxatdan o'tish muddatlari: 19-fevral, 16-aprel, 21-may. 24.12.2026 da tekshirildi, to'g'ri. E'lon qilishdan oldin [College Board sahifasida](https://satsuite.collegeboard.org/sat/dates-deadlines) qayta tekshiriladi.

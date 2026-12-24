@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""All automated tests. Uses its own small test, so it runs without the real questions."""
+
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+import tornado.testing
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import server  # noqa: E402
+from exam import content, marking, markup, store  # noqa: E402
+
+TEXT = "This passage exists only for the automated tests. It is long enough to pass the length check, because it goes on for a while " \
+       "and says nothing at all about anything, which is all that is asked of it."
+
+
+def choice(qid, skill, **more):
+    return {"id": qid, "type": "choice", "skill": skill, "level": "easy", "stem": "Pick two.", "options": {"A": "one", "B": "two", "C": "three", "D": "four"},
+            "answer": "B", "explanation": ["SECRET-WHY"], "why_wrong": {k: "SECRET-WRONG" for k in "ACD"}, "source": "SECRET-SOURCE", **more}
+
+
+def fixture():
+    return {"id": "t", "title": "T", "modules": [
+        {"section": "rw", "seconds": 120, "questions": [choice("r1", "inference", passage=[TEXT]), choice("r2", "boundaries", passage=[TEXT])]},
+        {"section": "math", "seconds": 120, "questions": [
+            {"id": "m1", "type": "typed", "skill": "systems", "level": "hard", "stem": "$k$?", "accept": ["15/2"], "explanation": ["SECRET-WHY"], "source": "s"}]},
+    ]}
+
+
+class Marking(unittest.TestCase):
+    def test_equal_values(self):
+        for entry in ("7.5", "15/2", "30/4", "7.50", " 7.5 "):
+            self.assertTrue(marking.typed_correct(entry, ["15/2"]), entry)
+        for entry in ("", "7", "-7.5", "75", "15/0", "7.5.0", "1e1", "abc", "15/2/1", "7.5000"):
+            self.assertFalse(marking.typed_correct(entry, ["15/2"]), entry)
+
+    def test_long_decimals(self):
+        for entry in ("2/3", ".6666", ".6667", "0.666", "0.667"):
+            self.assertTrue(marking.typed_correct(entry, ["2/3"]), entry)
+        for entry in (".66", "0.67", ".67", "0.665", "-.666", "0.668"):
+            self.assertFalse(marking.typed_correct(entry, ["2/3"]), entry)
+        for entry in ("-.333", "-0.333", "-1/3"):
+            self.assertEqual(marking.typed_correct(entry, ["-1/3"]), entry != "-.333", entry)
+        self.assertTrue(marking.typed_correct("4", ["4"]) and marking.typed_correct("4.", ["4"]))
+
+
+class Markup(unittest.TestCase):
+    def test_no_html_gets_in(self):
+        for text in ("<script>x</script>", "$<img>$", '*"<b>*'):
+            out = markup.inline(text)
+            self.assertNotRegex(out, r"<(script|img|b)\b")
+
+    def test_maths(self):
+        self.assertIn("<mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac>", markup.inline(r"$\frac{1}{2}$"))
+        self.assertIn("<msup><mi>x</mi><mn>2</mn></msup>", markup.inline("$x^2$"))
+        for bad in ("$x", r"$\frac{1$", r"$\nope$", "$^2$"):
+            with self.assertRaises(markup.MarkupError):
+                markup.inline(bad)
+
+
+class Content(unittest.TestCase):
+    def test_good_and_bad_files(self):
+        self.assertEqual(content.check(fixture()), [])
+        cases = [
+            (lambda t: t["modules"][0]["questions"][0].update(answer="E"), "answer must be"),
+            (lambda t: t["modules"][0]["questions"][0]["why_wrong"].pop("A"), "why_wrong"),
+            (lambda t: t["modules"][0]["questions"][0]["options"].update(A="two"), "the same"),
+            (lambda t: t["modules"][0]["questions"][0].update(passage=["Short."]), "words long"),
+            (lambda t: t["modules"][0]["questions"][1].update(id="r1"), "used twice"),
+            (lambda t: t["modules"][1]["questions"][0].update(accept=["7.50001"]), "accept"),
+            (lambda t: t["modules"][1]["questions"][0].update(skill="inference"), "does not belong"),
+            (lambda t: t["modules"][0]["questions"][0].update(source=""), "source is missing"),
+        ]
+        for change, message in cases:
+            t = fixture()
+            change(t)
+            self.assertIn(message, "; ".join(content.check(t)))
+
+    def test_questions_are_not_in_git(self):
+        """The repository is public. Remove this test only when the owner has made it private."""
+        listed = subprocess.run(["git", "ls-files", "content", "preview"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual([f for f in listed if f != "content/.gitkeep"], [])
+
+
+class Server(tornado.testing.AsyncHTTPTestCase):
+    def get_app(self):
+        self.db = store.SqliteStore(":memory:")
+        return server.make_app({"t": fixture()}, self.db)
+
+    def call(self, path, data=None, **headers):
+        if data is None:
+            r = self.fetch(path, headers=headers)
+        else:
+            r = self.fetch(path, method="POST", body=json.dumps(data), headers={"Content-Type": "application/json", **headers})
+        return r.code, json.loads(r.body), r
+
+    def test_whole_test(self):
+        _, s, _ = self.call("/api/attempts", {"test": "t"})
+        base = f"/api/attempts/{s['id']}"
+        self.assertEqual((s["started"], s["module"]["count"], "questions" in s["module"]), (False, 2, False))
+        self.assertEqual(self.call(base + "/results")[0], 403)
+        # Nothing can be handed in, or begun, out of turn.
+        self.assertFalse(self.call(base + "/modules/0", {"answers": {"r1": "B"}})[1]["started"])
+        self.assertEqual(self.call(base + "/modules/1/begin", {})[1]["module"]["index"], 0)
+        code, s, r = self.call(base + "/modules/0/begin", {})
+        self.assertTrue(s["started"] and 118 <= s["left"] <= 120)
+        self.assertNotIn(b"SECRET", r.body)
+        for word in ("answer", "accept", "explanation", "why_wrong", "source", "level", "skill"):
+            self.assertNotIn(word, s["module"]["questions"][0])
+        # Beginning again does not give the time back.
+        self.db._db.execute("update attempts set module_started = module_started - 50")
+        self.assertLessEqual(self.call(base + "/modules/0/begin", {})[1]["left"], 70)
+        self.assertLessEqual(self.call(base)[1]["left"], 70)
+        # Handing in moves on; the closed module cannot be changed, and unknown ids are dropped.
+        s = self.call(base + "/modules/0", {"answers": {"r1": "B", "r2": "A", "m1": "7.5", "x": "B"}})[1]
+        self.assertEqual((s["module"]["index"], s["started"]), (1, False))
+        self.call(base + "/modules/0", {"answers": {"r2": "B"}})
+        self.assertEqual(self.db.get(s["id"])["answers"], {"r1": "B", "r2": "A"})
+        self.call(base + "/modules/1/begin", {})
+        self.assertTrue(self.call(base + "/modules/1", {"answers": {"m1": "30/4"}})[1]["finished"])
+        code, res, _ = self.call(base + "/results")
+        self.assertEqual((code, res["right"], res["total"]), (200, 2, 3))
+        self.assertEqual([i["correct"] for i in res["items"]], [True, False, True])
+
+    def test_one_close_only(self):
+        a = self.db.create("t")
+        self.db.begin_module(a)
+        a = self.db.get(a["id"])
+        self.assertTrue(self.db.close_module(a, {"r1": "B"}, last=False))
+        self.assertFalse(self.db.close_module(a, {"r1": "A"}, last=False))
+
+    def test_bad_requests(self):
+        self.assertEqual(self.call("/api/attempts", {"test": "no"})[0], 404)
+        self.assertEqual(self.call("/api/attempts/00000000-0000-0000-0000-000000000000")[0], 404)
+        self.assertEqual(self.call("/api/nothing")[0], 404)
+        self.assertEqual(self.fetch("/api/attempts", method="POST", body="test=t").code, 415)
+        self.assertEqual(self.call("/api/attempts", {"test": "t"}, **{"Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(self.fetch("/../server.py").code // 100, 4)
+
+    def test_limit(self):
+        self._app.settings["limiter"] = server.Limiter(2)
+        self.assertEqual([self.call("/api/attempts", {"test": "t"})[0] for _ in range(3)], [200, 200, 429])
+
+    def test_page_and_headers(self):
+        r = self.fetch("/")
+        self.assertEqual(r.code, 200)
+        self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+        self.assertIn("trademark registered by the College Board", self.fetch("/js/app.js").body.decode())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

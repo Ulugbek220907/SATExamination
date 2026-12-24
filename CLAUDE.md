@@ -1,16 +1,43 @@
 # SAT practice site: read this first
 
 A practice site for the digital SAT for students in Uzbekistan, by the owner of TestDay (www.testday.uz, IELTS
-practice). It has no name or domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
+practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat. At that point the repository held only these two files.
+Written on 24 Dec 2026 in the TestDay chat, updated the same day with the stage 0 findings. The exam's skills, shares and
+our question plan are in [docs/SPEC.md](docs/SPEC.md).
+
+## Where things are
+| What | Where |
+|---|---|
+| Server and API; a module's questions leave it only after Begin, answers only after the last module | `server.py` |
+| Test files: format, checks, what the browser may see | `exam/content.py` |
+| Marking of typed answers by value | `exam/marking.py` |
+| Question markup: `$...$` maths to MathML, graphs to SVG, no library to download | `exam/markup.py` |
+| Attempts (SQLite now; Supabase tables are ready but nothing reads them yet) | `exam/store.py`, `supabase/schema.sql` |
+| Exam screen, home and results, scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
+| All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
+
+Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
+
+**The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
+private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
+the new Supabase project when it exists.
+
+## Decided by the owner on 24 Dec 2026
+- Working name **SATuration**, set in one place, `SITE_NAME`. The final name and domain are settled before launch, with the
+  trademark rule below in view.
+- Everything on the site is in English, explanations too. Nothing extra on the pages.
+- Design close to TestDay's, own name. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+  TestDay (Lenis glide, everywhere outside the exam).
+- Claude merges its own PRs here once tests and CI pass.
+- The owner opens a new Supabase project for all data and makes the repository private later.
 
 ## Two projects, kept apart
 - This chat works on SAT only. TestDay has its own chat, repository (`Ulugbek220907/MockExamination`), Render
   services, database and scheduled tasks. Read its code to reuse it; never change, deploy or post anything there
   from here.
-- To read TestDay's code, attach that repository with read access. Start with its `README.md`, `DESIGN.md`,
+- To read TestDay's code, clone that repository with read access (it is public, checked on 24 Dec 2026). Start with its `README.md`, `DESIGN.md`,
   `PRODUCT.md`, `DEPLOY.md` and `docs/SECURITY.md`.
 - The SAT site gets its own hosting, database, keys and admin token. Never reuse TestDay's.
 
@@ -21,8 +48,7 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
   service or in the Claude environment's network secrets.
 - Nothing goes public (posts, videos, messages to students) before the owner has seen it and said yes.
 - Paid services: say the price first and wait for a yes.
-- Work on a branch, run all tests, open a PR. On TestDay the owner lets Claude merge its own PRs once tests and CI
-  pass. Ask once whether the same holds here, then write the answer in this file.
+- Work on a branch, run all tests, open a PR, and merge it once tests and CI pass.
 - Say what was checked and what was not. If something failed, say so.
 
 ## The exam (check against College Board before building)
@@ -43,10 +69,16 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
   [how scores are calculated](https://satsuite.collegeboard.org/scores/what-scores-mean/how-scores-calculated).
 
 ## Why students here need it
-- An applicant with 1200 or more can compete for an additional state grant, on full-time bachelor's programmes whose
-  exam subjects are maths and English ([gov.uz](https://gov.uz/en/uzbmb/news/view/174891),
-  [uza.uz](https://uza.uz/ar/posts/sat-sertifikatiga-ega-abituriyentlar-uchun-qoshimcha-davlat-granti-kimlar-imtiyozdan-foydalana-oladi_874799)).
-  This came from search results; open the official text and check the current year before the site says it.
+- **The law, checked on 24 Dec 2026:** Cabinet of Ministers resolution No. 578 of 13 Sep 2025, annex 1, point 42
+  ([lex.uz](https://lex.uz/uz/docs/-7726569), edition of 19 Nov 2026). An applicant with 1200 or more is admitted on an
+  additional state grant to bachelor's programmes whose entrance exams include the certificate's subjects. The result
+  must be sent to the assessment agency electronically, by DI code. Annex 2, point 16 has a similar rule for master's.
+- **The details are set each year by the ministry.** For 2026/2027
+  ([a university's copy](https://tuit.uz/ru/post/sat-sertifikati-bilan-qoshimcha-davlat-grantiga-qabul)): full-time
+  programmes with maths and a foreign language; extra places equal to 50% of the programme's quota; applicants ranked by
+  score over up to 5 choices; result sent by 25 June 2026. So 1200 lets you compete, it does not promise a place.
+- The 2027/2028 details: one search on 24 Dec 2026 found nothing. Find them before the site states a deadline or a number of places.
+  gov.uz refuses automated reading (403), so the owner may need to open it.
 - So the natural goal to build around is "reach 1200".
 
 ## Content rules (the ones that can sink the project)
@@ -56,6 +88,7 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
   test prep. This includes Bluebook, the question bank and "leaked" tests on Telegram.
 - **Do not feed College Board questions to an AI to rewrite.** One of its pages also refuses use of its questions
   with generative AI. Use the public specifications (skills, lengths, formats) and write from those.
+- Files of real SAT tests, whoever sends them, are not opened, copied, rewritten or imported.
 - **Every answer is proved before it is published.** Math: solve it independently twice and check it with code.
   Reading and Writing: a second pass that has not seen the key must reach the same single answer, and each wrong
   option needs a written reason. A wrong key costs more trust than a missing test.
@@ -63,8 +96,11 @@ Written on 24 Dec 2026 in the TestDay chat. At that point the repository held on
 - **Trademark:** "SAT" must not be in the name, domain or logo. College Board's
   [guidelines](https://privacy.collegeboard.org/copyright-trademark/guidelines) are strict: they say that marketing
   an SAT prep product with the mark needs written permission. Every page that names the exam says that SAT is a
-  trademark of College Board, which is not affiliated with and does not endorse the site. How we use the name in
-  headlines and ads is an open question for the owner, not something to decide silently.
+  trademark of College Board, which is not affiliated with and does not endorse the site. The same page
+  (read on 24 Dec 2026) also rules out the mark in domain names, social media pages, slogans and meta tags, and in
+  Google and Facebook ads, and says an ad for a tutoring company is not fair use. Permission is asked with a form on that
+  page and takes 4 to 6 weeks. How we use the name in headlines and ads is an open question for the owner, not something
+  to decide silently.
 - The exam screen may work like the real one (timer, flags, crossing out options, question map), but uses no College
   Board or Bluebook logos, artwork or text.
 
@@ -84,8 +120,8 @@ build step, tests in one file, Supabase in production and SQLite locally, Render
 | Telegram and Instagram (later) | `mockexam/telegram_*.py`, `instagram_reels.py` |
 
 New here: two-stage modules, formulas and graphs, typed-in Math answers (equivalent forms such as 0.5 and 1/2), a
-calculator. The real test has the Desmos calculator built in; check the licence and price of Desmos's API before
-using it, and propose a free alternative if it costs money.
+calculator. The real test has the Desmos calculator built in. Its API needs our own key, and no official price was found
+(24 Dec 2026); settle this before stage 2, and propose a free alternative if it costs money.
 
 Not needed: recordings, the Speaking examiner, AI marking of essays.
 

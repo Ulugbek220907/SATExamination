@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+data/
+preview/
+
+# Questions and answer keys. The repository is public: they stay out of git until the owner makes it private.
+content/*.json

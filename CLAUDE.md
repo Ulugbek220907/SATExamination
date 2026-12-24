@@ -1,0 +1,100 @@
+# SAT practice site: read this first
+
+A practice site for the digital SAT for students in Uzbekistan, by the owner of TestDay (www.testday.uz, IELTS
+practice). It has no name or domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
+Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
+
+Written on 24 Dec 2026 in the TestDay chat. At that point the repository held only these two files.
+
+## Two projects, kept apart
+- This chat works on SAT only. TestDay has its own chat, repository (`Ulugbek220907/MockExamination`), Render
+  services, database and scheduled tasks. Read its code to reuse it; never change, deploy or post anything there
+  from here.
+- To read TestDay's code, attach that repository with read access. Start with its `README.md`, `DESIGN.md`,
+  `PRODUCT.md`, `DEPLOY.md` and `docs/SECURITY.md`.
+- The SAT site gets its own hosting, database, keys and admin token. Never reuse TestDay's.
+
+## Working with the owner
+- Reply in Uzbek, Latin script, short and plain. The owner writes Uzbek, sometimes English.
+- Explain choices simply, give one recommendation, and do the work instead of listing options.
+- Never ask for a key or password in chat, and never print, log or commit one. The owner enters them on the hosting
+  service or in the Claude environment's network secrets.
+- Nothing goes public (posts, videos, messages to students) before the owner has seen it and said yes.
+- Paid services: say the price first and wait for a yes.
+- Work on a branch, run all tests, open a PR. On TestDay the owner lets Claude merge its own PRs once tests and CI
+  pass. Ask once whether the same holds here, then write the answer in this file.
+- Say what was checked and what was not. If something failed, say so.
+
+## The exam (check against College Board before building)
+| | Reading and Writing | Math |
+|---|---|---|
+| Questions | 54 (2 modules of 27) | 44 (2 modules of 22) |
+| Time | 64 min (32 + 32) | 70 min (35 + 35) |
+| Unscored questions | 2 per module | 2 per module |
+| Answers | 4 options, one question per short text | about 75% 4 options, the rest typed in |
+
+- Adaptive by module: module 1 has mixed difficulty, and the result decides whether module 2 is the easier or the
+  harder one. Inside a module the student can move freely and change answers; a finished module cannot be reopened.
+- Scores: 200 to 800 per section, 400 to 1600 in total. The exact conversion for the adaptive test is not public,
+  so our score is an estimate. Show it as a range and call it an estimate.
+- Content areas and their shares are in the test specifications. Read them there; do not write them from memory.
+- Sources: [specification overview](https://satsuite.collegeboard.org/media/pdf/digital-sat-test-spec-overview.pdf),
+  [assessment framework](https://satsuite.collegeboard.org/media/pdf/assessment-framework-for-digital-sat-suite.pdf),
+  [how scores are calculated](https://satsuite.collegeboard.org/scores/what-scores-mean/how-scores-calculated).
+
+## Why students here need it
+- An applicant with 1200 or more can compete for an additional state grant, on full-time bachelor's programmes whose
+  exam subjects are maths and English ([gov.uz](https://gov.uz/en/uzbmb/news/view/174891),
+  [uza.uz](https://uza.uz/ar/posts/sat-sertifikatiga-ega-abituriyentlar-uchun-qoshimcha-davlat-granti-kimlar-imtiyozdan-foydalana-oladi_874799)).
+  This came from search results; open the official text and check the current year before the site says it.
+- So the natural goal to build around is "reach 1200".
+
+## Content rules (the ones that can sink the project)
+- **Write every question ourselves.** College Board does not allow its test material to be reproduced in commercial
+  test prep. This includes Bluebook, the question bank and "leaked" tests on Telegram.
+- **Do not feed College Board questions to an AI to rewrite.** One of its pages also refuses use of its questions
+  with generative AI. Use the public specifications (skills, lengths, formats) and write from those.
+- **Every answer is proved before it is published.** Math: solve it independently twice and check it with code.
+  Reading and Writing: a second pass that has not seen the key must reach the same single answer, and each wrong
+  option needs a written reason. A wrong key costs more trust than a missing test.
+- Texts are original or in the public domain, with the source recorded.
+- **Trademark:** "SAT" must not be in the name, domain or logo. College Board's
+  [guidelines](https://privacy.collegeboard.org/copyright-trademark/guidelines) are strict: they say that marketing
+  an SAT prep product with the mark needs written permission. Every page that names the exam says that SAT is a
+  trademark of College Board, which is not affiliated with and does not endorse the site. How we use the name in
+  headlines and ads is an open question for the owner, not something to decide silently.
+- The exam screen may work like the real one (timer, flags, crossing out options, question map), but uses no College
+  Board or Bluebook logos, artwork or text.
+
+## What to take from TestDay
+Copy and adapt; do not link the two code bases. Same stack: Python (Tornado) server, plain HTML/CSS/JavaScript, no
+build step, tests in one file, Supabase in production and SQLite locally, Render hosting.
+
+| Need | TestDay file |
+|---|---|
+| Server, security headers, limits | `server.py`, `mockexam/web.py`, `mockexam/guard.py` |
+| Sign-in by email code and Google | `mockexam/auth.py`, `google_signin.py`, `accounts.py` |
+| Database and storage | `mockexam/db.py`, `dbcache.py`, `storage.py`, `supabase/schema.sql` |
+| Test model, answer-free public view, checks | `mockexam/content.py`, `scripts/validate_content.py` |
+| Exam screen, autosave, timer, navigator | `public/js/exam.js`, `highlighter.js`, `public/css/cd-ielts.css` |
+| Results and progress | `public/js/results.js`, `progress.js`, `charts.js` |
+| Payments (later) | `mockexam/billing.py`, `click_merchant.py`, `dodo.py` |
+| Telegram and Instagram (later) | `mockexam/telegram_*.py`, `instagram_reels.py` |
+
+New here: two-stage modules, formulas and graphs, typed-in Math answers (equivalent forms such as 0.5 and 1/2), a
+calculator. The real test has the Desmos calculator built in; check the licence and price of Desmos's API before
+using it, and propose a free alternative if it costs money.
+
+Not needed: recordings, the Speaking examiner, AI marking of essays.
+
+## Lessons from TestDay
+- The server decides everything that matters: correct answers and paid access are never sent to the browser early.
+  Here that includes module 2, which is chosen on the server.
+- Students use phones with slow internet: load little, save answers in the browser, survive a refresh.
+- Old material of mixed origin had to be withdrawn or replaced on TestDay. Start with original content only.
+- Lists grow: show a few rows and "See more", and ask the server only for those.
+- Do not keep heavy files in the database.
+- Never put an automatic job live without a limit, an off switch and a record of failures.
+- The owner prefers calm pages: large type, few boxes, little text, one main button.
+- Short videos: one problem, a character acting it out, little on-screen text, natural Uzbek voice. The template and
+  the characters live in the TestDay chat; ask the owner when it is time for videos.

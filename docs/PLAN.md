@@ -1,0 +1,52 @@
+# SAT sayti: reja
+
+**Hozirgi bosqich: 0.** Har bosqich tugaganda shu qator va belgilar yangilanadi.
+
+**Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn saytga yozishdan oldin tekshiriladi).
+
+**Birinchi versiya:** bitta to'liq bepul test. To'lov, reklama va ko'p testlar keyin.
+
+## 0. Kelishib olamiz
+- [ ] Nom va domen (ichida "SAT" so'zi bo'lmaydi, u College Board savdo belgisi)
+- [ ] TestDay bilan bir oila bo'lib ko'rinadimi yoki alohida brendmi. Taklif: dizayni o'xshash, nomi alohida
+- [ ] Sayt tili. Taklif: test inglizcha, savol izohlari o'zbekcha
+- [ ] Claude o'z PR'larini testlardan keyin o'zi qo'shaversinmi
+
+## 1. Namuna: 10 ta savol
+- [ ] College Board'ning ochiq talablarini o'qib, mavzular va ulushlar ro'yxatini tuzish
+- [ ] Savol formati va uni tekshiradigan skript
+- [ ] 5 ta Reading and Writing, 5 ta Math savoli: o'zimiz yozgan, javobi isbotlangan, izohi bor
+- [ ] Shu 10 savol ishlaydigan imtihon ekrani, telefon va kompyuterda
+
+**Egasi tekshiradi:** savollar haqiqiy SAT'ga o'xshaydimi? Yoqmasa, shu yerda tuzatamiz, 98 ta savol yozib bo'lgandan keyin emas.
+
+## 2. To'liq test
+- [ ] Har bo'limga 3 ta modul: birinchisi, osonroq ikkinchisi, qiyinroq ikkinchisi. Jami 147 savol (81 Reading and Writing, 66 Math); o'quvchi ulardan 98 tasini ishlaydi
+- [ ] Ikkinchi modulni server tanlaydi
+- [ ] Taymer, savollar xaritasi, belgilash, variantni o'chirish, kalkulyator, formulalar varag'i
+- [ ] Har bir javobni ikkinchi marta mustaqil tekshirish
+
+## 3. Natija
+- [ ] Taxminiy ball oralig'i va "bu taxmin" degan yozuv
+- [ ] Mavzular bo'yicha tahlil, har savolga izoh
+- [ ] 1200 gacha nima yetishmayotgani
+
+## 4. Saytga chiqarish
+- [ ] Alohida hosting va baza (narxi oldindan aytiladi)
+- [ ] Kirish: email kodi va Google. Birinchi test ro'yxatdan o'tmasdan ochiladi
+- [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv
+- [ ] Qancha odam boshladi va oxirigacha ishladi: shuni o'lchash
+
+## 5. Odamlar ishlashini ko'ramiz
+- [ ] TestDay kanallarida e'lon (egasi tasdiqlagandan keyin)
+- [ ] Testni boshlaganlarning qanchasi tugatdi, nima deb yozishdi
+
+**Qaror:** odamlar ishlasa va yana test so'rasa, davom etamiz. Aks holda sababini topmasdan yangi test yozmaymiz.
+
+## 6. Keyin
+- [ ] Yangi testlar va mavzu bo'yicha mashqlar
+- [ ] To'lov (TestDay'dagi Click va karta tizimi asosida)
+- [ ] Reels va Telegram
+
+## Imtihon sanalari (2027 bahor)
+6-mart, 1-may, 5-iyun. Ro'yxatdan o'tish muddatlari: 19-fevral, 16-aprel, 21-may. E'lon qilishdan oldin [College Board sahifasida](https://satsuite.collegeboard.org/sat/dates-deadlines) qayta tekshiriladi.

@@ -1,11 +1,38 @@
 # SAT practice site: read this first
 
 A practice site for the digital SAT for students in Uzbekistan, by the owner of TestDay (www.testday.uz, IELTS
-practice). It has no name or domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
+practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
 Written on 24 Dec 2026 in the TestDay chat, updated the same day with the stage 0 findings. The exam's skills, shares and
-our question plan are in [docs/SPEC.md](docs/SPEC.md). There is no code yet.
+our question plan are in [docs/SPEC.md](docs/SPEC.md).
+
+## Where things are
+| What | Where |
+|---|---|
+| Server and API; a module's questions leave it only after Begin, answers only after the last module | `server.py` |
+| Test files: format, checks, what the browser may see | `exam/content.py` |
+| Marking of typed answers by value | `exam/marking.py` |
+| Question markup: `$...$` maths to MathML, graphs to SVG, no library to download | `exam/markup.py` |
+| Attempts (SQLite now; Supabase tables are ready but nothing reads them yet) | `exam/store.py`, `supabase/schema.sql` |
+| Exam screen, home and results, scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
+| All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
+
+Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
+
+**The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
+private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
+the new Supabase project when it exists.
+
+## Decided by the owner on 24 Dec 2026
+- Working name **SATuration**, set in one place, `SITE_NAME`. The final name and domain are settled before launch, with the
+  trademark rule below in view.
+- Everything on the site is in English, explanations too. Nothing extra on the pages.
+- Design close to TestDay's, own name. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+  TestDay (Lenis glide, everywhere outside the exam).
+- Claude merges its own PRs here once tests and CI pass.
+- The owner opens a new Supabase project for all data and makes the repository private later.
+- Files of real SAT tests, whoever sends them, are not opened, copied, rewritten or imported.
 
 ## Two projects, kept apart
 - This chat works on SAT only. TestDay has its own chat, repository (`Ulugbek220907/MockExamination`), Render
@@ -22,8 +49,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md). There is no code yet.
   service or in the Claude environment's network secrets.
 - Nothing goes public (posts, videos, messages to students) before the owner has seen it and said yes.
 - Paid services: say the price first and wait for a yes.
-- Work on a branch, run all tests, open a PR. On TestDay the owner lets Claude merge its own PRs once tests and CI
-  pass. Ask once whether the same holds here, then write the answer in this file.
+- Work on a branch, run all tests, open a PR, and merge it once tests and CI pass.
 - Say what was checked and what was not. If something failed, say so.
 
 ## The exam (check against College Board before building)

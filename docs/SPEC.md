@@ -35,7 +35,7 @@ whole module, with the areas mixed. Shares are of the 40 scored questions.
 | Problem-Solving and Data Analysis | 15%, 5 to 7 | 1 to 2 | ratios, rates and units; percentages; one-variable data; scatterplots and models; probability; samples and margin of error; judging studies |
 | Geometry and Trigonometry | 15%, 5 to 7 | 1 to 2 | area and volume; lines, angles and triangles; right triangles and trigonometry; circles |
 
-- Typed answers: up to 6 characters, where the first may be a minus sign; only digits, a decimal point, a slash and
+- Typed answers: up to 5 characters, or 6 with a minus sign in front; only digits, a decimal point, a slash and
   that minus. Longer decimals may be rounded or cut. A question can have more than one accepted answer, so the key is a
   list and the checker compares values, not text.
 - A calculator and a formula list are available for the whole section. The formula list covers: circle, rectangle and

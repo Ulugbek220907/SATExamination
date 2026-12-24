@@ -1,0 +1,22 @@
+# Free trial hosting. The service name becomes the address, so it stays free of the exam's trademark.
+services:
+  - type: web
+    name: reach1200
+    runtime: python
+    region: frankfurt
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      # The questions are not in git. The owner adds each test in Render: Environment > Secret Files, for example sample.json.
+      - key: CONTENT_DIR
+        value: /etc/secrets
+      - key: TRUST_PROXY
+        value: "1"
+      # Keeps the trial out of search engines. Remove at launch.
+      - key: NOINDEX
+        value: "1"

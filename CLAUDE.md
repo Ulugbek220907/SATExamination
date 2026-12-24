@@ -20,6 +20,9 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 
 Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
 
+Trial hosting: `render.yaml` (Render, free plan). The service sleeps after 15 idle minutes and then forgets all attempts, which are
+in SQLite. Tests are added there as Secret Files (`CONTENT_DIR=/etc/secrets`, 1 MB in total), and `NOINDEX=1` keeps it out of search.
+
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
 the new Supabase project when it exists.

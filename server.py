@@ -42,6 +42,8 @@ HEADERS = {
     "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                                "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 }
+if os.environ.get("NOINDEX") == "1":
+    HEADERS["X-Robots-Tag"] = "noindex, nofollow"
 
 
 class Limiter:

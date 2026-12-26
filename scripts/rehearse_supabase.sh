@@ -35,6 +35,7 @@ PY
 python - "$DIR" <<'PY' & PIDS+=($!)
 import http.server, sys, urllib.error, urllib.request
 class Gate(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     def pass_on(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) or None
         q = urllib.request.Request("http://127.0.0.1:54330" + self.path.removeprefix("/rest/v1"), body, dict(self.headers), method=self.command)

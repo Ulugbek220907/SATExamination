@@ -4,15 +4,15 @@ Both have the same methods. The Supabase tables are in supabase/schema.sql, and 
 """
 
 import datetime
+import http.client
 import json
 import logging
 import os
+import queue
 import sqlite3
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import uuid
 
 log = logging.getLogger("exam.store")
@@ -66,16 +66,18 @@ class SqliteStore:
         return [dict(zip(("id", "test", "created", "finished", "right", "total"), r)) for r in rows]
 
     def begin_module(self, attempt):
-        """Start the clock of the open module. A second call changes nothing, so a refresh cannot win time."""
+        """Start the clock of the open module and return the attempt. A second call changes nothing, so a refresh cannot win time."""
         with self._lock:
-            self._db.execute("update attempts set module_started=? where id=? and module=? and module_started is null and finished is null",
-                             (time.time(), attempt["id"], attempt["module"]))
+            done = self._db.execute("update attempts set module_started=? where id=? and module=? and module_started is null and finished is null",
+                             (time.time(), attempt["id"], attempt["module"])).rowcount
             self._db.commit()
+        return self.get(attempt["id"]) if done else None
 
     def close_module(self, attempt, answers, result=None):
         """
-        Save a finished module and move on; `result` (right, total) closes the whole test. Returns False if that module was
-        closed already (a second tab, a double tap): the update names the module it expects, so it can only succeed once.
+        Save a finished module and move on; `result` (right, total) closes the whole test. Returns the attempt, or None if
+        that module was closed already (a second tab, a double tap): the update names the module it expects, so it can only
+        succeed once.
         """
         right, total = result or (None, None)
         with self._lock:
@@ -84,7 +86,7 @@ class SqliteStore:
                 " where id=? and module=? and module_started is not null and finished is null",
                 (json.dumps({**attempt["answers"], **answers}), time.time() if result else None, right, total, attempt["id"], attempt["module"])).rowcount
             self._db.commit()
-        return done == 1
+        return self.get(attempt["id"]) if done else None
 
 
 def _iso(seconds):
@@ -98,62 +100,87 @@ def _seconds(text):
 class SupabaseStore:
     """The same over Supabase's REST API. The key is the project's secret key; it stays on the server."""
 
+    COLUMNS = "id,test_id,module,answers,module_started,finished"
+
     def __init__(self, url, key, timeout=12):
-        self.base = url.rstrip("/") + "/rest/v1/"
+        self.url = urllib.parse.urlsplit(url.rstrip("/"))
         self.timeout = timeout
+        self.idle = queue.LifoQueue()  # open connections: the database is far away, and a new one costs three trips
         self.headers = {"apikey": key, "Content-Type": "application/json", "Accept": "application/json"}
         if not key.startswith("sb_"):  # the older keys are tokens and go in both headers
             self.headers["Authorization"] = f"Bearer {key}"
 
+    def _connection(self):
+        try:
+            return self.idle.get_nowait()
+        except queue.Empty:
+            kind = http.client.HTTPSConnection if self.url.scheme == "https" else http.client.HTTPConnection
+            return kind(self.url.netloc, timeout=self.timeout)
+
     def _call(self, method, table, query, body=None, prefer=None):
+        """
+        Asked again if the connection was closed meanwhile or the database stumbled. That is safe: an update names the state it
+        expects, and an insert brings its own id and is ignored if it is there already.
+        """
+        path = f"/rest/v1/{table}?{urllib.parse.urlencode(query)}"
         headers = {**self.headers, **({"Prefer": prefer} if prefer else {})}
-        request = urllib.request.Request(self.base + table + "?" + urllib.parse.urlencode(query), method=method, headers=headers,
-                                         data=None if body is None else json.dumps(body).encode())
-        # Asking twice is safe for everything but an insert: each update names the state it expects.
-        for last in ([True] if method == "POST" else [False, True]):
+        data = None if body is None else json.dumps(body).encode()
+        trouble = None
+        for _ in range(3):
+            connection = self._connection()
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as answer:
-                    raw = answer.read()
-                    return json.loads(raw) if raw else []
-            except urllib.error.HTTPError as e:
-                if last or e.code < 500:
-                    log.error("Supabase refused %s %s: %s %s", method, table, e.code, e.read()[:300].decode("utf-8", "replace"))
-                    raise StoreError(f"{method} {table}: {e.code}") from e
-            except (OSError, ValueError) as e:
-                if last:
-                    log.error("Supabase did not answer %s %s: %s", method, table, e)
-                    raise StoreError(f"{method} {table}") from e
+                connection.request(method, path, data, headers)
+                answer = connection.getresponse()
+                raw = answer.read()
+            except (OSError, http.client.HTTPException) as e:
+                connection.close()
+                trouble = repr(e)
+                continue
+            self.idle.put(connection)
+            if answer.status < 300:
+                return json.loads(raw) if raw else []
+            trouble = f"{answer.status} {raw[:300].decode('utf-8', 'replace')}"
+            if answer.status < 500:
+                break
+        log.error("Supabase, %s %s: %s", method, table, trouble)
+        raise StoreError(f"{method} {table}")
+
+    @staticmethod
+    def _row(rows):
+        if not rows:
+            return None
+        return {**rows[0], "module_started": _seconds(rows[0]["module_started"]), "finished": _seconds(rows[0]["finished"])}
 
     def tests(self):
         return [row["body"] for row in self._call("GET", "tests", {"select": "body", "published": "is.true", "order": "id"})]
 
     def create(self, test_id, visitor=None):
         attempt = _attempt(str(uuid.uuid4()), test_id)
-        self._call("POST", "attempts", {}, {"id": attempt["id"], "test_id": test_id, "visitor": visitor, "created": _iso(time.time())}, "return=minimal")
+        self._call("POST", "attempts", {}, {"id": attempt["id"], "test_id": test_id, "visitor": visitor, "created": _iso(time.time())},
+                   "return=minimal,resolution=ignore-duplicates")
         return attempt
 
     def get(self, attempt_id):
-        rows = self._call("GET", "attempts", {"select": "id,test_id,module,answers,module_started,finished", "id": f"eq.{attempt_id}"})
-        if not rows:
-            return None
-        return {**rows[0], "module_started": _seconds(rows[0]["module_started"]), "finished": _seconds(rows[0]["finished"])}
+        return self._row(self._call("GET", "attempts", {"select": self.COLUMNS, "id": f"eq.{attempt_id}"}))
 
     def history(self, visitor):
         rows = self._call("GET", "attempts", {"select": "id,test:test_id,created,finished,right:correct,total", "visitor": f"eq.{visitor}",
                                               "order": "created.desc", "limit": HISTORY})
         return [{**r, "created": _seconds(r["created"]), "finished": _seconds(r["finished"])} for r in rows]
 
+    def _advance(self, attempt, started, change):
+        """Changes the attempt only if it is still in the module, and with the clock, that the server saw."""
+        return self._row(self._call("PATCH", "attempts", {"id": f"eq.{attempt['id']}", "module": f"eq.{attempt['module']}", "module_started": started,
+                                                          "finished": "is.null", "select": self.COLUMNS}, change, "return=representation"))
+
     def begin_module(self, attempt):
-        self._call("PATCH", "attempts", {"id": f"eq.{attempt['id']}", "module": f"eq.{attempt['module']}", "module_started": "is.null", "finished": "is.null"},
-                   {"module_started": _iso(time.time())}, "return=minimal")
+        return self._advance(attempt, "is.null", {"module_started": _iso(time.time())})
 
     def close_module(self, attempt, answers, result=None):
         change = {"answers": {**attempt["answers"], **answers}, "module": attempt["module"] + 1, "module_started": None}
         if result:
             change.update(finished=_iso(time.time()), correct=result[0], total=result[1])
-        rows = self._call("PATCH", "attempts", {"id": f"eq.{attempt['id']}", "module": f"eq.{attempt['module']}", "module_started": "not.is.null",
-                                                "finished": "is.null", "select": "id"}, change, "return=representation")
-        return len(rows) == 1
+        return self._advance(attempt, "not.is.null", change)
 
 
 def from_environment(path):

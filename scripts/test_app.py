@@ -118,28 +118,33 @@ class Tables(unittest.TestCase):
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 asked.append((self.command, urllib.parse.unquote(self.path), dict(self.headers), json.loads(body) if body else None))
                 code, rows = answers.pop(0)
+                data = json.dumps(rows).encode()
                 self.send_response(code)
+                self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
-                self.wfile.write(json.dumps(rows).encode())
+                self.wfile.write(data)
 
+            protocol_version = "HTTP/1.1"
             do_GET = do_POST = do_PATCH = answer
 
             def log_message(self, *args):
                 pass
 
-        self.http = http.server.HTTPServer(("127.0.0.1", 0), Rest)
+        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Rest)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.db = store.SupabaseStore(f"http://127.0.0.1:{self.http.server_port}", "sb_secret_test")
 
     def tearDown(self):
         self.http.shutdown()
         self.http.server_close()
+        while not self.db.idle.empty():
+            self.db.idle.get().close()
 
     def test_a_module_closes_once(self):
         attempt = {"id": "a", "module": 1, "answers": {"r1": "B"}}
-        self.answers += [(200, [{"id": "a"}]), (200, [])]
-        self.assertTrue(self.db.close_module(attempt, {"m1": "7"}, (2, 3)))
-        self.assertFalse(self.db.close_module(attempt, {"m1": "8"}, (2, 3)))
+        self.answers += [(200, [{"id": "a", "module_started": None, "finished": "2026-12-26T17:00:00+00:00"}]), (200, [])]
+        self.assertGreater(self.db.close_module(attempt, {"m1": "7"}, (2, 3))["finished"], 1.7e9)
+        self.assertIsNone(self.db.close_module(attempt, {"m1": "8"}, (2, 3)))
         method, path, headers, body = self.asked[0]
         self.assertEqual((method, body["answers"], body["module"], body["correct"], body["total"]), ("PATCH", {"r1": "B", "m1": "7"}, 2, 2, 3))
         for part in ("id=eq.a", "module=eq.1", "module_started=not.is.null", "finished=is.null"):
@@ -149,10 +154,26 @@ class Tables(unittest.TestCase):
     def test_trouble(self):
         self.answers += [(503, {}), (200, [])]
         self.assertIsNone(self.db.get("a"))  # a second try helps
-        self.answers += [(503, {}), (401, {})]
-        with self.assertLogs("exam.store"), self.assertRaises(store.StoreError):
-            self.db.create("t")  # an insert is never sent twice
-        self.assertEqual(len(self.asked), 3)
+        self.answers += [(503, {}), (201, [])]
+        self.db.create("t")  # sent twice with the same id, and the database is told to ignore the second
+        first, second = self.asked[-2:]
+        self.assertEqual(first[3]["id"], second[3]["id"])
+        self.assertIn("resolution=ignore-duplicates", second[2]["Prefer"])
+        self.answers += [(401, {}), *[(503, {})] * 3]
+        for tries in (1, 3):  # a refusal is final; a stumble is not, up to a point
+            before = len(self.asked)
+            with self.assertLogs("exam.store"), self.assertRaises(store.StoreError):
+                self.db.get("a")
+            self.assertEqual(len(self.asked) - before, tries)
+
+    def test_connections_are_kept(self):
+        self.answers += [(200, [])] * 3
+        for _ in range(3):
+            self.db.get("a")
+        self.assertLessEqual(self.db.idle.qsize(), 1)
+        self.db.idle.get().sock.close()  # the other side hung up while it was idle
+        self.answers += [(200, [])]
+        self.assertIsNone(self.db.get("a"))
 
     def test_only_sound_tests_are_shown(self):
         broken = {**fixture(), "id": "broken", "modules": []}

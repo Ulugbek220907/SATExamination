@@ -23,7 +23,8 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
 
 Trial hosting: `render.yaml` (Render, free plan), `NOINDEX=1` keeps it out of search. The service was `reach1200`; the owner asked for the
-project's name, so it is `saturation` from 26 Dec 2026 (Render makes a new service for a new name; the owner deletes the old one).
+project's name, so it is `saturation` from 26 Dec 2026, at https://saturation-no2e.onrender.com, with the owner's Supabase behind it
+(set up and checked on 26 Dec 2026). The owner deletes the old service.
 The service sleeps after 15 idle minutes. Without Supabase it then forgets all attempts, and tests are Secret Files (`CONTENT_DIR=/etc/secrets`).
 
 The owner's new Supabase project is in another Google account, so the Supabase tools here do not see it. They show only "CIFS": never touch
@@ -41,7 +42,10 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
   trademark rule below in view.
 - Everything on the site is in English, explanations too. Nothing extra on the pages.
 - Design close to TestDay's, own name. On 26 Dec 2026 the owner asked for national patterns, richer than TestDay's: lapis, suzani cloth, madder
-  red, Rishtan green, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+  red, Rishtan green, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none.
+- The footer on every page: the big name on the horizon and the owner's caravan picture (made with Google Flow, sky cut out,
+  `public/img/caravan*.webp`) passing in front of it. The owner did not want the other generated pictures. TestDay's bands (stars, vine,
+  meander, arches) are used on all pages at the owner's wish. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
   TestDay (Lenis glide, everywhere outside the exam).
 - Claude merges its own PRs here once tests and CI pass.
 - The owner opens a new Supabase project for all data and makes the repository private later.

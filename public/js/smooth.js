@@ -19,7 +19,7 @@
 
   /** Where a turn can stop: the top of each panel, steps inside a panel taller than the window, and the page's end. */
   function stops() {
-    const vh = innerHeight, limit = lenis.limit, raw = [];
+    const vh = innerHeight, limit = lenis.limit, raw = [0]; // 0: the belt of stars above the first panel
     document.querySelectorAll(".panel").forEach((p) => {
       const top = p.getBoundingClientRect().top + scrollY, extra = p.offsetHeight - vh;
       raw.push(top);

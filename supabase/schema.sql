@@ -1,4 +1,4 @@
--- Tables for the SAT practice site. Run once in the new, empty Supabase project (never in TestDay's).
+-- Tables for the practice site, in its own Supabase project (never in TestDay's). Safe to run again.
 -- Row level security is on and there are no policies: only the server, with its secret key, can read or write.
 
 create table if not exists public.tests (
@@ -11,14 +11,20 @@ create table if not exists public.tests (
 create table if not exists public.attempts (
   id uuid primary key default gen_random_uuid(),
   test_id text not null references public.tests (id),
+  visitor uuid,                              -- a random number kept in the student's browser; no name, no email
   module smallint not null default 0,        -- the module that is open now
   answers jsonb not null default '{}'::jsonb,
   module_started timestamptz,                -- empty until the student presses Begin
   created timestamptz not null default now(),
-  finished timestamptz
+  finished timestamptz,
+  correct smallint,                          -- filled in when the test is finished
+  total smallint
 );
+create index if not exists attempts_visitor on public.attempts (visitor, created desc);
 create index if not exists attempts_test_created on public.attempts (test_id, created desc);
 
 alter table public.tests enable row level security;
 alter table public.attempts enable row level security;
 revoke all on public.tests, public.attempts from anon, authenticated;
+-- New Supabase projects no longer open new tables to the API by themselves.
+grant select, insert, update on public.tests, public.attempts to service_role;

@@ -125,6 +125,12 @@ def public_module(test, index):
     }
 
 
+def score(test, answers):
+    """(right, total) for the whole test."""
+    questions = [q for m in test["modules"] for q in m["questions"]]
+    return sum(marking.correct(q, answers.get(q["id"]) or "") for q in questions), len(questions)
+
+
 def review(test, answers):
     """Everything the results page shows. `answers` maps question id to what the student gave."""
     items = []

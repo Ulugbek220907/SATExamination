@@ -4,6 +4,7 @@ Practice test server (Tornado). Serves public/ and a small JSON API:
 
   GET  /api/health                         for the host
   GET  /api/config                         site name and the tests on offer
+  GET  /api/attempts                       this browser's tests, for the Progress page
   POST /api/attempts {test}                start a test; no question is sent yet
   GET  /api/attempts/<id>                  where the student is: the open module, or finished
   POST /api/attempts/<id>/modules/<n>/begin  start the clock of module n and get its questions, without answers
@@ -22,6 +23,7 @@ import mimetypes
 import os
 import re
 import time
+import uuid
 
 import tornado.web
 
@@ -34,6 +36,8 @@ SITE_NAME = os.environ.get("SITE_NAME", "SATuration")
 UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 MAX_BODY = 64 * 1024
 STARTS_PER_HOUR = int(os.environ.get("STARTS_PER_HOUR", 60))
+REFRESH = 300  # seconds between looks at the tests in the database
+VISITOR, YEAR = "visitor", 365  # the cookie that ties a browser to its attempts, and its days
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
 HEADERS = {
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -87,6 +91,10 @@ class Api(tornado.web.RequestHandler):
     def store(self):
         return self.settings["store"]
 
+    async def ask(self, method, *args):
+        """One question to the database, off the main thread so that nobody else waits for it."""
+        return await asyncio.get_running_loop().run_in_executor(None, getattr(self.store, method), *args)
+
     def body(self):
         try:
             data = json.loads(self.request.body or b"{}")
@@ -103,8 +111,13 @@ class Api(tornado.web.RequestHandler):
                 return parts[-1]
         return self.request.remote_ip
 
-    def attempt(self, attempt_id):
-        found = self.store.get(attempt_id)
+    def browser(self):
+        """The random number this browser was given with its first test, or None."""
+        value = self.get_cookie(VISITOR, "")
+        return value if re.fullmatch(UUID, value) else None
+
+    async def attempt(self, attempt_id):
+        found = await self.ask("get", attempt_id)
         if not found or found["test_id"] not in self.tests:
             raise tornado.web.HTTPError(404, "This attempt was not found.")
         return found, self.tests[found["test_id"]]
@@ -136,32 +149,40 @@ class Config(Api):
         self.finish({"name": SITE_NAME, "tests": [content.summary(t) for t in self.tests.values()]})
 
 
-class Start(Api):
-    def post(self):
+class Attempts(Api):
+    async def get(self):
+        browser = self.browser()
+        rows = await self.ask("history", browser) if browser else []
+        self.finish({"items": [{**r, "title": self.tests[r["test"]]["title"]} for r in rows if r["test"] in self.tests]})
+
+    async def post(self):
         test = self.tests.get(str(self.body().get("test")))
         if not test:
             raise tornado.web.HTTPError(404, "This test was not found.")
         if not self.settings["limiter"].allow(self.visitor()):
             raise tornado.web.HTTPError(429, "Too many tests were started from here. Please try again in an hour.")
-        self.finish(self.state(self.store.create(test["id"]), test))
+        browser = self.browser() or str(uuid.uuid4())
+        attempt = await self.ask("create", test["id"], browser)
+        self.set_cookie(VISITOR, browser, expires_days=YEAR, httponly=True, samesite="Lax", secure=TRUST_PROXY)
+        self.finish(self.state(attempt, test))
 
 
 class Attempt(Api):
-    def get(self, attempt_id):
-        self.finish(self.state(*self.attempt(attempt_id)))
+    async def get(self, attempt_id):
+        self.finish(self.state(*await self.attempt(attempt_id)))
 
 
 class Begin(Api):
-    def post(self, attempt_id, number):
-        attempt, test = self.attempt(attempt_id)
+    async def post(self, attempt_id, number):
+        attempt, _ = await self.attempt(attempt_id)
         if not attempt["finished"] and int(number) == attempt["module"]:
-            self.store.begin_module(attempt)
-        self.finish(self.state(*self.attempt(attempt_id)))
+            await self.ask("begin_module", attempt)
+        self.finish(self.state(*await self.attempt(attempt_id)))
 
 
 class Module(Api):
-    def post(self, attempt_id, number):
-        attempt, test = self.attempt(attempt_id)
+    async def post(self, attempt_id, number):
+        attempt, test = await self.attempt(attempt_id)
         if attempt["finished"] or int(number) != attempt["module"] or not attempt["module_started"]:
             return self.finish(self.state(attempt, test))  # handed in before, or not begun: say where the student is now
         given = self.body().get("answers")
@@ -169,13 +190,14 @@ class Module(Api):
             raise tornado.web.HTTPError(400, "Expected answers")
         questions = test["modules"][attempt["module"]]["questions"]
         answers = {q["id"]: given[q["id"]].strip()[:8] for q in questions if isinstance(given.get(q["id"]), str)}
-        self.store.close_module(attempt, answers, last=attempt["module"] + 1 == len(test["modules"]))
-        self.finish(self.state(*self.attempt(attempt_id)))
+        last = attempt["module"] + 1 == len(test["modules"])
+        await self.ask("close_module", attempt, answers, content.score(test, {**attempt["answers"], **answers}) if last else None)
+        self.finish(self.state(*await self.attempt(attempt_id)))
 
 
 class Results(Api):
-    def get(self, attempt_id):
-        attempt, test = self.attempt(attempt_id)
+    async def get(self, attempt_id):
+        attempt, test = await self.attempt(attempt_id)
         if not attempt["finished"]:
             raise tornado.web.HTTPError(403, "Finish the test to see the answers.")
         self.finish(content.review(test, attempt["answers"]))
@@ -194,11 +216,11 @@ class Files(tornado.web.StaticFileHandler):
 
 
 def make_app(tests=None, db=None):
-    if tests is None:
-        tests = content.load(os.environ.get("CONTENT_DIR") or os.path.join(ROOT, "content"))
-    db = db or store.SqliteStore(os.environ.get("DB_PATH") or os.path.join(ROOT, "data", "local.sqlite3"))
+    db = db or store.from_environment(os.environ.get("DB_PATH") or os.path.join(ROOT, "data", "local.sqlite3"))
+    if tests is None:  # with Supabase the tests come from there: see keep_tests
+        tests = {} if hasattr(db, "tests") else content.load(os.environ.get("CONTENT_DIR") or os.path.join(ROOT, "content"))
     return tornado.web.Application([
-        (r"/api/health", Health), (r"/api/config", Config), (r"/api/attempts", Start),
+        (r"/api/health", Health), (r"/api/config", Config), (r"/api/attempts", Attempts),
         (rf"/api/attempts/{UUID}", Attempt), (rf"/api/attempts/{UUID}/modules/(\d)", Module),
         (rf"/api/attempts/{UUID}/modules/(\d)/begin", Begin), (rf"/api/attempts/{UUID}/results", Results),
         (r"/api/.*", NotFound),
@@ -206,12 +228,38 @@ def make_app(tests=None, db=None):
     ], tests=tests, store=db, limiter=Limiter(STARTS_PER_HOUR), compress_response=True)
 
 
+async def read_tests(app):
+    """Takes the published tests from the database. A test with a mistake is left out and named in the log."""
+    found = {}
+    for test in await asyncio.get_running_loop().run_in_executor(None, app.settings["store"].tests):
+        problems = content.check(test)
+        if problems:
+            log.error("Test %s is not shown: %s", test.get("id"), "; ".join(problems[:5]))
+        else:
+            found[test["id"]] = test
+    if set(found) != set(app.settings["tests"]):
+        log.info("Tests from the database: %s", ", ".join(found) or "none")
+    app.settings["tests"] = found
+
+
+async def keep_tests(app):
+    """Looks again from time to time, sooner while there is nothing to show. If the database is away, the tests stay."""
+    while True:
+        try:
+            await read_tests(app)
+        except Exception:
+            log.exception("The tests could not be read from the database")
+        await asyncio.sleep(REFRESH if app.settings["tests"] else 20)
+
+
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     app = make_app()
+    from_database = hasattr(app.settings["store"], "tests")
+    reader = asyncio.create_task(keep_tests(app)) if from_database else None  # noqa: F841 (kept so that it is not collected)
     port = int(os.environ.get("PORT", 8080))
     app.listen(port, max_body_size=MAX_BODY)
-    log.info("%s is on port %s with %d tests", SITE_NAME, port, len(app.settings["tests"]))
+    log.info("%s is on port %s, attempts are kept in %s", SITE_NAME, port, "Supabase" if from_database else "SQLite")
     await asyncio.Event().wait()
 
 

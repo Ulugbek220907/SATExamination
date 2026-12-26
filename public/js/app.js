@@ -1,74 +1,133 @@
-/** The pages around the test: home and results. */
+/** The pages around the test: home, tests, progress, about and results. The address after # says which one is open. */
 (function () {
   "use strict";
-  const api = window.examApi, { store, esc, show } = window.examScreen;
+  const api = window.examApi, { store, esc, show, leave } = window.examScreen;
   const app = document.getElementById("app");
   const CURRENT = "exam:current";
+  const PETALS = ["#c4272d", "#2b5ba3", "#7b1b2d", "#1f6d4e"];
   let config = { name: "", tests: [] };
+  let turn = 0; // the page being drawn; a slow answer for an earlier page is dropped
 
   const top = () => { if (window.siteScroll) window.siteScroll.scrollTo(0, { immediate: true, force: true }); window.scrollTo(0, 0); };
-  const head = () => `<header class="top"><button class="brand" data-a="home">${esc(config.name)}</button></header>`;
-  const foot = () => `<footer class="foot"><p>SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site.</p>
-    <p>All questions here are our own. None of them comes from an official test.</p><p class="word" aria-hidden="true">${esc(config.name)}</p></footer>`;
+  const about = (t) => `${t.questions} questions, ${t.minutes} minutes`;
+  const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
-  /** The page's one picture: the score scale, its colour filling up to 1200. */
-  function scale() {
-    let bars = "";
-    for (let v = 400; v <= 1600; v += 50) {
-      const p = (v - 400) / 800;
-      bars += `<i class="${v > 1200 ? "past" : ""}${v === 1200 ? " goal" : ""}" style="--p:${Math.min(100, Math.round(p * 100))}%;--h:${Math.round(22 + 78 * ((v - 400) / 1200))}%;--d:${Math.round(p * 700)}ms"></i>`;
-    }
-    return `<div class="scale" role="img" aria-label="The score scale from 400 to 1600, filled up to 1200"><div class="bars">${bars}</div>
-      <div class="marks" aria-hidden="true"><span>400</span><b>1200</b><span>1600</span></div></div>`;
+  /** An embroidered flower: a petal for each question (more than one if there are only a few), the right ones coloured. */
+  function flower(right, of, colour = PETALS[0]) {
+    const each = of < 5 ? Math.ceil(5 / of) : 1;
+    right *= each;
+    of *= each;
+    const w = Math.min(17, 44 * Math.tan(Math.PI / of)), d = `M0-12C${w}-22 ${w}-38 0-47C${-w}-38 ${-w}-22 0-12Z`;
+    let petals = "";
+    for (let i = 0; i < of; i++) petals += `<path d="${d}" transform="rotate(${(360 / of) * i})" ${i < right ? `fill="${colour}"` : 'class="empty"'}/>`;
+    return `<svg class="flower" viewBox="-50 -50 100 100" aria-hidden="true">${petals}<circle r="9" fill="#efb431"/><circle r="4" fill="${colour}"/></svg>`;
   }
 
-  /** One main button for the longest test; the others are quiet links below it. */
-  function offer(tests, open) {
-    if (open) return '<p class="act"><button class="btn big" data-a="resume">Continue your test</button></p>';
-    const about = (t) => `${t.questions} questions, ${t.minutes} minutes`;
-    return `<p class="act"><button class="btn big" data-a="start" data-test="${esc(tests[0].id)}">Start the test</button><span>${about(tests[0])}. No sign-up.</span></p>
-      ${tests.slice(1).map((t) => `<p class="other"><button data-a="start" data-test="${esc(t.id)}">Or a short one: ${about(t)}</button></p>`).join("")}`;
-  }
+  const LINKS = [["tests", "Tests"], ["progress", "Progress"], ["about", "About"]];
+  const head = (here) => `<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
+    <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
+  const foot = () => `<footer class="foot"><div class="foot-in"><p class="foot-name">${esc(config.name)}</p>
+      <nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
+      <div class="foot-text"><p>SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site.</p>
+      <p>All questions here are our own. None of them comes from an official test.</p></div></div><div class="caravan" aria-hidden="true"></div></footer>`;
 
-  async function home() {
+  function page(here, body) {
     document.body.classList.remove("in-exam");
-    const tests = [...config.tests].sort((a, b) => b.questions - a.questions), test = tests[0], open = store.get(CURRENT);
-    app.innerHTML = `<div class="page">${head()}<main>
-      <section class="panel hero"><div class="hero-in"><div><h1>Reach 1200.</h1>
+    app.innerHTML = `<div class="page inner">${head(here)}<div class="band" aria-hidden="true"></div><main class="wrap">${body}</main>${foot()}</div>`;
+    top();
+    return app.querySelector("main");
+  }
+  const sorry = (main, e) => { main.innerHTML = `<h1>This page did not load</h1><p>${esc(e.message)}</p><p><button class="btn" data-a="again">Try again</button></p>`; };
+
+  // -- home ------------------------------------------------------------------------------------------------------------
+
+  /** One main button for the longest test; the others are a quiet link. */
+  function offer(tests) {
+    if (store.get(CURRENT)) return '<p class="act"><button class="btn big" data-a="resume">Continue your test</button></p>';
+    return `<p class="act"><button class="btn big" data-a="start" data-test="${esc(tests[0].id)}">Start the test</button><span>${about(tests[0])}. No sign-up.</span></p>
+      ${tests.slice(1, 2).map((t) => `<p class="other"><button data-a="start" data-test="${esc(t.id)}">Or a short one: ${about(t)}</button></p>`).join("")}`;
+  }
+  const sorted = () => [...config.tests].sort((a, b) => b.questions - a.questions);
+
+  function home() {
+    document.body.classList.remove("in-exam");
+    const tests = sorted();
+    app.innerHTML = `<div class="page">${head("")}<main>
+      <section class="panel hero"><div class="hero-in"><h1>Reach 1200</h1>
         <p class="lead">Practice for the digital SAT® exam. Every answer is explained.</p>
-        ${test ? offer(tests, open) : "<p>The first test is on its way.</p>"}
-        <p class="x-error" role="alert"></p></div>${scale()}</div></section>
-      <section class="panel"><div class="wrap two"><h2>What the real exam asks of you</h2><dl class="rows">
+        ${tests.length ? offer(tests) : '<p class="act">The first test is on its way.</p>'}
+        <p class="x-error" role="alert"></p></div><div class="suzani" role="img" aria-label="An embroidered tree of life with red and blue flowers and two birds"></div></section>
+      <section class="panel cloth"><div class="band" aria-hidden="true"></div><div class="wrap two"><h2>What the real exam asks of you</h2><dl class="rows">
         <div><dt>Reading and Writing</dt><dd>54 questions<br>64 minutes</dd></div><div><dt>Math</dt><dd>44 questions<br>70 minutes</dd></div>
         <div><dt>Two modules in each section</dt><dd>The first one decides how hard the second will be</dd></div><div><dt>Score</dt><dd>400 to 1600</dd></div></dl></div></section>
-      <section class="panel"><div class="wrap two"><h2>Learn from every answer</h2><div class="demo"><p class="q">If 3<em>x</em> + 6 = 21, what is the value of <em>x</em> + 2?</p>
+      <section class="panel glaze"><div class="plate" aria-hidden="true"></div><div class="wrap two"><div class="demo"><h2>Learn from every answer</h2><p class="q">If 3<em>x</em> + 6 = 21, what is the value of <em>x</em> + 2?</p>
         <p><b>7</b> is correct. Divide both sides by 3 and you have it: <em>x</em> + 2 = 7.</p>
         <p><b>5</b> is the value of <em>x</em>. The question asks for <em>x</em> + 2, so read the last line twice.</p></div></div></section>
       </main>${foot()}</div>`;
     top();
   }
 
+  // -- tests, progress, about ------------------------------------------------------------------------------------------
+
+  const date = (sec) => new Date(sec * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  function tests() {
+    const list = sorted(), open = store.get(CURRENT);
+    page("tests", `<h1>Tests</h1>${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}
+      <p class="x-error" role="alert"></p>
+      ${list.length ? `<ul class="list">${list.map((t) => `<li><div><h2>${esc(t.title)}</h2><p>${about(t)}</p></div>
+        <button class="btn${open ? " line" : ""}" data-a="start" data-test="${esc(t.id)}" aria-label="Start ${esc(t.title)}">Start</button></li>`).join("")}</ul>` : "<p>The first test is on its way.</p>"}`);
+  }
+
+  async function progress() {
+    const mine = ++turn, main = page("progress", "<h1>Progress</h1><p>Loading your tests…</p>");
+    let items;
+    try {
+      items = (await api.history()).items;
+    } catch (e) {
+      if (mine === turn) sorry(main, e);
+      return;
+    }
+    if (mine !== turn) return;
+    const done = items.filter((i) => i.finished), open = store.get(CURRENT) && items.some((i) => i.id === store.get(CURRENT) && !i.finished);
+    main.innerHTML = `<h1>Progress</h1>${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}<p class="x-error" role="alert"></p>
+      ${done.length ? `<p class="lead">Each finished test is a flower. The more you got right, the more petals have colour.</p>
+        <ul class="garden">${done.map((i, k) => `<li><a href="#/results/${esc(i.id)}">${flower(Math.round((i.right / i.total) * 12), 12, PETALS[k % PETALS.length])}
+          <strong>${i.right} of ${i.total}</strong><span>${esc(i.title)}</span><span class="when">${date(i.finished)}</span></a></li>`).join("")}</ul>`
+      : `<p class="lead">Finish a test and its result will be kept here.</p>${open ? "" : '<p class="act"><a class="btn" href="#/tests">Choose a test</a></p>'}`}`;
+  }
+
+  function aboutPage() {
+    page("about", `<h1>About</h1><div class="prose">
+      <h2>What this is</h2><p>${esc(config.name)} is practice for the digital SAT® exam, made for students in Uzbekistan. You work through timed sections as on the real exam, then see why each answer is right or wrong.</p>
+      <h2>Why 1200</h2><p>In Uzbekistan an applicant with 1200 or more can compete for an additional state grant in bachelor's programmes whose entrance exams include the certificate's subjects. It is a right to compete, not a guaranteed place. The rule is in <a href="https://lex.uz/uz/docs/-7726569" target="_blank" rel="noopener">Cabinet of Ministers resolution No. 578</a>, annex 1, point 42. The ministry sets the details each year.</p>
+      <h2>The questions</h2><p>We write every question ourselves, from the published description of the exam. Each answer is solved a second time without looking at the key before it goes on the site.</p>
+      <h2>What we keep</h2><p>There is no sign-up, so we do not know your name or email. Your browser gets a random number, and your answers and results are stored under it. That is how the Progress page finds your tests on this device. If you clear your browser's data, they no longer appear.</p></div>`);
+  }
+
+  // -- results ---------------------------------------------------------------------------------------------------------
+
   async function results(id) {
-    document.body.classList.remove("in-exam");
-    store.drop(CURRENT);
-    app.innerHTML = `<div class="page">${head()}<main class="wrap results"><p>Loading your results…</p></main></div>`;
-    top();
+    const mine = ++turn, main = page("progress", "<p>Loading your results…</p>");
     let r;
     try {
       r = await api.results(id);
     } catch (e) {
-      app.querySelector("main").innerHTML = `<h1>Your answers are saved</h1><p>${esc(e.message)}</p><button class="btn" data-a="reload">Show results</button>`;
-      app.querySelector('[data-a="reload"]').onclick = () => results(id);
+      if (mine !== turn) return;
+      if (e.status === 403) main.innerHTML = '<h1>This test is not finished yet</h1><p class="act"><a class="btn" href="#/tests">Go to the tests</a></p>';
+      else sorry(main, e);
       return;
     }
+    if (store.get(CURRENT) === id) store.drop(CURRENT);
+    if (mine !== turn) return;
     const areas = new Map();
     r.items.forEach((q) => { const a = areas.get(q.area) || { section: q.section, right: 0, of: 0 }; a.of += 1; a.right += q.correct ? 1 : 0; areas.set(q.area, a); });
-    app.querySelector("main").innerHTML = `<h1><span class="big-n">${r.right}</span> of ${r.total} correct</h1>
+    main.innerHTML = `<div class="results"><h1><span class="big-n">${r.right}</span> of ${r.total} correct</h1>
       <p class="lead">This is not a full test, so there is no score estimate. Use it to see which areas need work.</p>
-      <h2>By area</h2><ul class="areas">${[...areas].map(([name, a]) => `<li><span>${esc(name)}</span><span class="dots" aria-hidden="true">${"<i class=on></i>".repeat(a.right)}${"<i></i>".repeat(a.of - a.right)}</span><b>${a.right} of ${a.of}</b></li>`).join("")}</ul>
+      <h2>By area</h2><p>The more you get right, the more petals have colour.</p>
+      <ul class="garden areas">${[...areas].map(([name, a]) => `<li>${flower(a.right, a.of, a.section === "Math" ? PETALS[1] : PETALS[0])}<strong>${a.right} of ${a.of}</strong><span>${esc(name)}</span></li>`).join("")}</ul>
       <h2>Your answers</h2><div class="answers">${r.items.map(item).join("")}</div>
-      <p><button class="btn" data-a="home">Back to the start</button></p>`;
-    app.querySelector(".page").insertAdjacentHTML("beforeend", foot());
+      <p class="act"><a class="btn" href="#/tests">Choose another test</a></p></div>`;
   }
 
   function item(q) {
@@ -84,44 +143,66 @@
       <div class="r-why"><h3>Why</h3>${q.explanation.map((p) => `<p>${p}</p>`).join("")}</div>${options}<p class="level">${esc(q.area)}, ${q.level}</p></div></details>`;
   }
 
+  // -- moving about ----------------------------------------------------------------------------------------------------
+
+  /** Puts a test on the screen and in the address, so that a refresh comes back to it and Back leaves it. */
+  function open(state) {
+    store.set(CURRENT, state.id);
+    if (location.hash !== "#/test") history.pushState(null, "", "#/test");
+    show(state);
+  }
+
+  async function resume() {
+    const id = store.get(CURRENT);
+    if (!id) return go("#/");
+    try {
+      open(await api.state(id));
+    } catch (e) {
+      if (e.status !== 404) throw e;
+      store.drop(CURRENT);
+      go("#/");
+    }
+  }
+
+  function route() {
+    const [, name, id] = location.hash.split("/");
+    if (name === "test") return resume().catch((e) => sorry(page("", ""), e));
+    leave();
+    turn += 1;
+    if (name === "tests") return tests();
+    if (name === "progress") return progress();
+    if (name === "about") return aboutPage();
+    if (name === "results" && id) return results(id);
+    return home();
+  }
+
   app.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-a]");
     if (!b) return;
+    if (b.dataset.a === "again") return route();
     const error = app.querySelector(".x-error");
+    b.disabled = true;
     try {
-      if (b.dataset.a === "home") return home();
-      if (b.dataset.a === "start") {
-        b.disabled = true;
-        const state = await api.start(b.dataset.test);
-        store.set(CURRENT, state.id);
-        show(state);
-      }
-      if (b.dataset.a === "resume") {
-        b.disabled = true;
-        show(await api.state(store.get(CURRENT)));
-      }
+      if (b.dataset.a === "start") open(await api.start(b.dataset.test));
+      if (b.dataset.a === "resume") await resume();
     } catch (err) {
-      if (err.status === 404) { store.drop(CURRENT); await home(); return; }
       b.disabled = false;
       if (error) error.textContent = err.message;
     }
   });
+  window.addEventListener("hashchange", route);
+  window.addEventListener("popstate", () => { if (location.hash === "#/test" && !document.body.classList.contains("in-exam")) route(); });
 
-  window.siteApp = { results, home };
+  window.siteApp = { results: (id) => { history.replaceState(null, "", `#/results/${id}`); route(); } };
   (async function boot() {
     try {
       config = await api.config();
       document.title = config.name;
-      const open = store.get(CURRENT);
-      if (open) {
-        const state = await api.state(open).catch((e) => { if (e.status === 404) store.drop(CURRENT); return null; });
-        if (state && (state.started || state.finished)) return show(state); // a refresh in the middle of a section goes straight back
-      }
     } catch (e) {
       app.innerHTML = `<main class="wrap plain"><h1>The site did not load</h1><p>${esc(e.message)}</p><button class="btn">Try again</button></main>`;
       app.querySelector("button").onclick = () => location.reload();
       return;
     }
-    home();
+    route();
   })();
 })();

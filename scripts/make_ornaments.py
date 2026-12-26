@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Draws the site's ornament into public/img/. Everything comes from the geometry below, in the manner of Uzbek suzani
-embroidery, Rishtan plates and the caravan road; nothing is traced from anyone's artwork. To change a picture, change
-this file and run it again.
+embroidery, Rishtan plates and tile work; nothing is traced from anyone's artwork. To change a picture, change this file
+and run it again. The caravan (caravan*.webp) is not from here: the owner made it with Google Flow, and its sky is cut out.
 """
 
 import math
@@ -212,7 +212,7 @@ def suzani():
             ground.append(at(450 + 26 * s, 1132, leaf(70, 12, colour), -turn * s))
     body = (border(W, H, b) + f'<path d="{"".join(stems)}" fill="none" stroke="{LEAF}" stroke-width="3.2"/>' + "".join(ground)
             + "".join(leaves) + "".join(limb(p, w0, w1, STITCH) for p, w0, w1 in limbs) + "".join(blooms)
-            + "".join(at(x, y, bird(f)) for x, y, f in birds))
+            + "".join(at(x, y, bird(side)) for x, y, side in birds))
     style = ("<style>.b{animation:o 1s cubic-bezier(.2,.9,.3,1.15) backwards}@keyframes o{from{transform:scale(.25)}}"
              "@media(prefers-reduced-motion:reduce){.b{animation:none}}</style>")
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{style}<defs>{THREAD}</defs>{body}</svg>'
@@ -246,67 +246,159 @@ def band():
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} 120" width="{W}" height="120"><defs>{THREAD}</defs>{"".join(out)}</svg>'
 
 
-CAMEL = ("M8 46C2 45 0 38 5 34C11 29 20 27 26 31C31 34 32 40 31 48C31 62 36 72 46 73C54 73 56 62 60 50C63 40 70 38 74 46C78 55 82 62 90 62"
-         "C98 62 100 54 104 45C108 36 116 37 119 47C122 57 128 63 134 70C140 78 141 90 138 101"
-         "C137 112 141 124 139 140L141 172L144 178H133L131 142C129 128 125 118 120 112L112 138L111 172L114 178H103L104 138C104 126 103 118 101 110"
-         "C88 114 74 113 62 109L60 138L60 172L63 178H52L52 140L48 116L41 142L37 172L39 178H28L31 140C33 126 33 112 31 100C22 90 18 74 17 58C16 51 14 47 8 46Z")
+# -- one-colour bands, from TestDay (same owner). The site uses them as CSS masks, so one file is any colour. ----------
+
+def f(x, places=1):
+    s = f"{x:.{places}f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
 
 
-def caravan():
-    """The road at the foot of every page: blue domes, dunes and a line of two-humped camels."""
-    W, H = 1600, 420
-    rnd = random.Random(4)
-    sand, shade, ink = "#f3e7cc", "#dfcda4", LAPIS
-    out = []
+def smooth_path(points):
+    """A closed smooth outline through the midpoints of a polygon (quadratic curves)."""
+    n = len(points)
+    mids = [((points[i][0] + points[(i + 1) % n][0]) / 2, (points[i][1] + points[(i + 1) % n][1]) / 2) for i in range(n)]
+    d = f"M{f(mids[-1][0])},{f(mids[-1][1])}"
+    for i in range(n):
+        d += f"Q{f(points[i][0])},{f(points[i][1])} {f(mids[i][0])},{f(mids[i][1])}"
+    return d + "Z"
 
-    def dome(x, y, r, h):
-        """A drum and a ribbed dome with a pointed top."""
-        top = y - h
-        ribs = "".join(f'<path d="M{n(x + r * k)} {n(top)}Q{n(x + r * k * 1.25)} {n(top - r * .75)} {n(x)} {n(top - r * 1.55)}" fill="none" stroke="{SKY}" stroke-width="2.5"/>' for k in (-.66, -.33, 0, .33, .66))
-        shell = f"M{n(x - r)} {n(top)}C{n(x - r * 1.25)} {n(top - r * .8)} {n(x - r * .5)} {n(top - r * 1.15)} {n(x)} {n(top - r * 1.62)}C{n(x + r * .5)} {n(top - r * 1.15)} {n(x + r * 1.25)} {n(top - r * .8)} {n(x + r)} {n(top)}Z"
-        return (f'<rect x="{n(x - r * .86)}" y="{n(top)}" width="{n(r * 1.72)}" height="{h}" fill="{shade}"/>'
-                f'<path d="M{n(x - r * .86)} {n(top + h * .3)}H{n(x + r * .86)}" stroke="{STITCH}" stroke-width="{n(h * .16)}" stroke-dasharray="7 5"/><path d="{shell}" fill="#3f86bd"/>{ribs}'
-                f'<path d="M{n(x)} {n(top - r * 1.6)}v{n(-r * .3)}" stroke="{SAFFRON}" stroke-width="3"/>')
 
-    def gate(x, y, w, h):
-        a = w * .3
-        return (f'<rect x="{x}" y="{y - h}" width="{w}" height="{h}" fill="{shade}"/><rect x="{x + 7}" y="{y - h + 7}" width="{w - 14}" height="{h}" fill="{STITCH}"/>'
-                f'<rect x="{x + 7}" y="{y - h + 7}" width="{w - 14}" height="{h}" fill="url(#t)"/>'
-                f'<path d="M{n(x + w / 2 - a)} {y}V{n(y - h * .5)}Q{n(x + w / 2 - a)} {n(y - h * .72)} {n(x + w / 2)} {n(y - h * .84)}Q{n(x + w / 2 + a)} {n(y - h * .72)} {n(x + w / 2 + a)} {n(y - h * .5)}V{y}Z" fill="{sand}"/>')
+def ribbon(center, widths):
+    """The outline of a stroke of varying width along a centre line (a list of points), as a polygon."""
+    n = len(center)
+    left, right = [], []
+    for i, (x, y) in enumerate(center):
+        x0, y0 = center[max(i - 1, 0)]
+        x1, y1 = center[min(i + 1, n - 1)]
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy) or 1
+        nx, ny = -dy / length, dx / length
+        w = widths[i] / 2
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    return left + right[::-1]
 
-    def tower(x, y, w, h):
-        rows = "".join(f'<path d="M{n(x - w / 2 * k)} {n(y - h * f)}h{n(w * k)}" stroke="{STITCH}" stroke-width="6" stroke-dasharray="6 4"/>' for f, k in ((.2, .95), (.45, .87), (.7, .78)))
-        return (f'<path d="M{n(x - w / 2)} {y}L{n(x - w * .34)} {y - h}H{n(x + w * .34)}L{n(x + w / 2)} {y}Z" fill="{shade}"/>{rows}'
-                f'<rect x="{n(x - w * .5)}" y="{y - h - 12}" width="{n(w)}" height="14" fill="{sand}"/>')
 
-    y = 258
-    out.append(f'<path d="M0 262C180 196 330 236 520 214S880 246 1060 210S1420 236 1600 200V420H0Z" fill="#3a59ad"/>')
-    out.append(tower(1128, y, 30, 176) + gate(1156, y, 118, 128) + dome(1318, y, 46, 62) + gate(1370, y, 92, 100) + dome(1500, y, 34, 46) + tower(1550, y, 26, 150))
-    out.append(f'<path d="M0 286C200 238 420 300 660 264S1100 236 1320 254S1520 262 1600 246V420H0Z" fill="{shade}"/>')
-    out.append(f'<path d="M0 312C260 268 520 330 800 300S1300 276 1600 300V420H0Z" fill="{sand}"/>')
-    for _ in range(70):  # tufts and stones
-        x, yy = rnd.uniform(0, W), rnd.uniform(330, 412)
-        s = (yy - 300) / 90
-        if rnd.random() < .45:
-            out.append(f'<path d="M{n(x)} {n(yy)}l{n(-9 * s)} {n(-10 * s)}M{n(x)} {n(yy)}l{n(-3 * s)} {n(-15 * s)}M{n(x)} {n(yy)}l{n(4 * s)} {n(-14 * s)}M{n(x)} {n(yy)}l{n(10 * s)} {n(-9 * s)}" stroke="{ink}" stroke-width="{n(1.4 * s + .8)}"/>')
-        else:
-            out.append(f'<path d="M{n(x)} {n(yy)}h{n(26 * s)}" stroke="{shade}" stroke-width="{n(2 * s + 1)}" stroke-linecap="round"/>')
-    camels = [(900, MADDER), (700, SAFFRON), (500, STITCH), (300, MADDER)]
-    for i, (x, colour) in enumerate(camels):
-        load = (f'<path d="M72 60Q82 52 97 60L104 96Q86 104 66 96Z" fill="{colour}"/><path d="M72 60Q82 52 97 60L104 96Q86 104 66 96Z" fill="url(#t)"/><path d="M68 90Q86 98 103 90" fill="none" stroke="{CLOTH}" stroke-width="3" stroke-dasharray="4 3"/>')
-        rider = (f'<path d="M70 62C68 40 74 22 84 20C95 22 100 42 97 62Z" fill="{MADDER}"/><circle cx="83" cy="13" r="8" fill="{shade}"/><path d="M73 10Q83 -6 93 10Q83 4 73 10Z" fill="{SAFFRON}"/>' if i == 1 else "")
-        rope = f'<path d="M-62 74Q-30 78 6 42" fill="none" stroke="{ink}" stroke-width="1.6"/>' if i else ""
-        out.append(f'<ellipse cx="{x - 86}" cy="368" rx="82" ry="5" fill="{shade}"/>' + at(x, 190, f'{rope}<path d="{CAMEL}" fill="{ink}"/><path d="{CAMEL}" fill="url(#t)" opacity=".7"/>{load}{rider}<circle cx="13" cy="37" r="1.8" fill="{CLOTH}"/>', scale="-1 1"))
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{THREAD}</defs>{"".join(out)}</svg>'
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def spiral(cx, cy, r0, r1, theta0, turns, n, direction):
+    """Points of a spiral about (cx, cy) from radius r0 to r1 (angles in degrees, screen space, y down)."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        r = r0 * (r1 / r0) ** t
+        th = math.radians(theta0) + direction * 2 * math.pi * turns * t
+        pts.append((cx + r * math.cos(th), cy + r * math.sin(th)))
+    return pts
+
+
+def vine_leaf(x0, y0, ang, length, width, n=10):
+    """A pointed leaf growing from (x0, y0) in direction `ang` degrees."""
+    a = math.radians(ang)
+    pts, ws = [], []
+    for i in range(n + 1):
+        t = i / n
+        pts.append((x0 + length * t * math.cos(a), y0 + length * t * math.sin(a)))
+        ws.append(width * (math.sin(math.pi * min(1, t * 0.96 + 0.02)) ** 0.85))
+    return ribbon(pts, ws)
+
+
+def poly_path(points):
+    return "M" + "L".join(f"{f(x)},{f(y)}" for x, y in points) + "Z"
+
+
+def islimi(P=104.0, H=92.0, A=8.0, stem_w=4.0, R=17.0, leaf_len=22.0, leaf_w=10.0):
+    """A scrolling vine: a wave with a curl at each crest and trough and leaves where it crosses the middle."""
+    yM = H / 2
+    step = 4.0
+    xs = [-12 + i * step for i in range(int((P + 24) / step) + 1)]
+    stem = [(x, yM - A * math.sin(2 * math.pi * x / P)) for x in xs]
+
+    def curl(xc, up):
+        yc = yM - A if up else yM + A
+        cy = yc - R if up else yc + R
+        pts = spiral(xc, cy, R, 3.4, 90 if up else -90, 2.0, 30, direction=-1 if up else 1)
+        ws = [lerp(stem_w * 1.2, 1.1, (i / (len(pts) - 1)) ** 0.85) for i in range(len(pts))]
+        return ribbon(pts, ws)
+
+    shapes = [ribbon(stem, [stem_w] * len(stem)), curl(P / 4, True), curl(3 * P / 4, False)]
+    for x0, sgn in ((0.0, 1), (P / 2, -1)):
+        pair = [vine_leaf(x0, yM, -sgn * 52, leaf_len, leaf_w), vine_leaf(x0, yM, sgn * 128, leaf_len * 0.8, leaf_w * 0.8)]
+        shapes += pair
+        if x0 == 0.0:
+            # These leaves grow past the tile's edge: draw them again one tile over so the part that spills
+            # over arrives on the other edge and the repeat has no join.
+            shapes += [[(x + dx, y) for x, y in pts] for pts in pair for dx in (-P, P)]
+    return P, H, f'<path fill="FILL" d="{"".join(smooth_path(s) for s in shapes)}"/>'
+
+
+def star_points(cx, cy, R, rot=0.0, inner=0.7654):
+    pts = []
+    for k in range(16):
+        ang = math.radians(-90 + rot + k * 22.5)
+        rad = R if k % 2 == 0 else R * inner
+        pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    return pts
+
+
+def girih_row(W=56.0, H=44.0):
+    """A row of eight-point stars of tile work, each with a smaller star cut into it, joined by lozenges."""
+    cx, cy = W / 2, H / 2
+    star = poly_path(star_points(cx, cy, 19.5))
+    hole = poly_path(star_points(cx, cy, 10.0, rot=22.5))
+    dot = f'<circle cx="{f(cx)}" cy="{f(cy)}" r="3"/>'
+    loz = "".join(f'<path d="M{f(x)},{f(cy - 7)}L{f(x + 4)},{f(cy)}L{f(x)},{f(cy + 7)}L{f(x - 4)},{f(cy)}Z"/>' for x in (0.0, W))
+    return W, H, f'<path fill="FILL" fill-rule="evenodd" d="{star}{hole}"/><g fill="FILL">{dot}{loz}</g>'
+
+
+def key_row(W=48.0, H=30.0, sw=3.4):
+    """A key meander (a stepped line that runs on and on)."""
+    d = f"M-4,{H - 4} H4 V4 H{W - 4} V{H - 12} H14 V12 H{W - 14} V{H - 4} H{W + 4}"
+    return W, H, f'<path d="{d}" fill="none" stroke="FILL" stroke-width="{sw}" stroke-linejoin="miter" stroke-linecap="butt"/>'
+
+
+def arches_row(W=36.0, H=16.0):
+    """A row of pointed (ogee) arches along the top, solid below: the silhouette of a gate or a wall top."""
+    d = (f"M0,{H} L0,{H - 3} C0,{H - 7.8} 9,{H - 8.6} 12.2,{H - 12} C14.6,{H - 14.5} 16.6,{H - 15.4} {W / 2},{H - 16} "
+         f"C{W - 16.6},{H - 15.4} {W - 14.6},{H - 14.5} {W - 12.2},{H - 12} C{W - 9},{H - 8.6} {W},{H - 7.8} {W},{H - 3} L{W},{H}Z")
+    return W, H, f'<path fill="FILL" d="{d}"/>'
+
+
+def lattice(W=120.0):
+    """An all-over tile of eight-point stars and the crosses between them, in thin lines."""
+    star = lambda x, y, r: poly_path(star_points(x, y, r))
+    c = W / 2
+    big = star(c, c, W * .47) + star(c, c, W * .2)
+    rays = "".join(f"M{f(c + W * .2 * math.cos(a))},{f(c + W * .2 * math.sin(a))}L{f(c + W * .36 * math.cos(a))},{f(c + W * .36 * math.sin(a))}"
+                   for a in (math.radians(22.5 + 45 * i) for i in range(8)))
+    corner = "".join(star(x, y, W * .15) for x in (0, W) for y in (0, W))
+    joins = f"M{f(W * .47 + c)},{f(c)}H{f(W)}M{f(c - W * .47)},{f(c)}H0M{f(c)},{f(W * .47 + c)}V{f(W)}M{f(c)},{f(c - W * .47)}V0"
+    return W, W, f'<path d="{big}{rays}{corner}{joins}" fill="none" stroke="FILL" stroke-width="1.5"/>'
+
+
+def medallion():
+    """The great round flower of a suzani: rings of petals, flames and a corded edge."""
+    out = [ring(petal(490, 62, 330), 20, MADDER), ring(petal(490, 62, 330), 20, "url(#t)"), ring(petal(462, 30, 372), 20, SAFFRON),
+           ring(petal(470, 14, 352), 20, LEAF, 9), f'<circle r="352" fill="{CLOTH}"/>',
+           f'<circle r="338" fill="none" stroke="{MADDER}" stroke-width="12"/><circle r="338" fill="none" stroke="{NIGHT}" stroke-width="12" stroke-dasharray="13 15"/>']
+    out += [f'<g transform="rotate({30 * i}) translate(0 -262)">{tulip(46, MADDER, LAPIS) if i % 2 else pomegranate(44, WINE, LEAF)}</g>' for i in range(12)]
+    out.append(rosette(202, STITCH, MADDER, SAFFRON, 12))
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-500 -500 1000 1000"><defs>{THREAD}</defs>{"".join(out)}</svg>'
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, draw in (("suzani", suzani), ("plate", plate), ("band", band), ("caravan", caravan)):
+    for name, draw in (("suzani", suzani), ("plate", plate), ("band", band), ("medallion", medallion)):
         svg = draw()
-        with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
-            f.write(svg)
+        with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as fh:
+            fh.write(svg)
         print(f"{name}.svg: {len(svg) // 1024} KB")
+    for name, draw in (("girih", girih_row), ("islimi", islimi), ("key", key_row), ("arches", arches_row), ("lattice", lattice)):
+        w, h, body = draw()
+        with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as fh:
+            fh.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {f(w)} {f(h)}" width="{f(w)}" height="{f(h)}">{body.replace("FILL", "#000")}</svg>')
 
 
 if __name__ == "__main__":

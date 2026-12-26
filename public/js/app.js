@@ -24,20 +24,24 @@
   }
 
   const LINKS = [["tests", "Tests"], ["progress", "Progress"], ["about", "About"]];
-  const head = (here) => `<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
+  const BELT = '<div class="belt" aria-hidden="true"></div>';
+  const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
     <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
-  const foot = () => `<footer class="foot"><div class="foot-in"><p class="foot-name">${esc(config.name)}</p>
+  /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
+  const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in">
       <nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
       <div class="foot-text"><p>SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site.</p>
-      <p>All questions here are our own. None of them comes from an official test.</p></div></div><div class="caravan" aria-hidden="true"></div></footer>`;
+      <p>All questions here are our own. None of them comes from an official test.</p></div></div><div class="scene" aria-hidden="true"><p class="word">${esc(config.name)}</p><div class="caravan"></div></div><div class="meander" aria-hidden="true"></div></footer>`;
 
-  function page(here, body) {
+  function page(here, title, body) {
     document.body.classList.remove("in-exam");
-    app.innerHTML = `<div class="page inner">${head(here)}<div class="band" aria-hidden="true"></div><main class="wrap">${body}</main>${foot()}</div>`;
+    app.innerHTML = `<div class="page inner">${head(here)}<main><div class="title"><h1>${title}</h1><div class="moon" aria-hidden="true"></div></div><div class="band" aria-hidden="true"></div>
+      <div class="wrap body">${body}</div></main>${foot()}</div>`;
     top();
-    return app.querySelector("main");
+    return app.querySelector(".body");
   }
-  const sorry = (main, e) => { main.innerHTML = `<h1>This page did not load</h1><p>${esc(e.message)}</p><p><button class="btn" data-a="again">Try again</button></p>`; };
+  const retitle = (html) => { app.querySelector("h1").innerHTML = html; };
+  const sorry = (main, e) => { retitle("This page did not load"); main.innerHTML = `<p>${esc(e.message)}</p><p><button class="btn" data-a="again">Try again</button></p>`; };
 
   // -- home ------------------------------------------------------------------------------------------------------------
 
@@ -57,12 +61,12 @@
         <p class="lead">Practice for the digital SAT® exam. Every answer is explained.</p>
         ${tests.length ? offer(tests) : '<p class="act">The first test is on its way.</p>'}
         <p class="x-error" role="alert"></p></div><div class="suzani" role="img" aria-label="An embroidered tree of life with red and blue flowers and two birds"></div></section>
-      <section class="panel cloth"><div class="band" aria-hidden="true"></div><div class="wrap two"><h2>What the real exam asks of you</h2><dl class="rows">
+      <section class="panel cloth"><div class="band" aria-hidden="true"></div><div class="wrap two"><h2>What the real exam asks of you</h2><div class="moon" aria-hidden="true"></div><dl class="rows">
         <div><dt>Reading and Writing</dt><dd>54 questions<br>64 minutes</dd></div><div><dt>Math</dt><dd>44 questions<br>70 minutes</dd></div>
         <div><dt>Two modules in each section</dt><dd>The first one decides how hard the second will be</dd></div><div><dt>Score</dt><dd>400 to 1600</dd></div></dl></div></section>
       <section class="panel glaze"><div class="plate" aria-hidden="true"></div><div class="wrap two"><div class="demo"><h2>Learn from every answer</h2><p class="q">If 3<em>x</em> + 6 = 21, what is the value of <em>x</em> + 2?</p>
-        <p><b>7</b> is correct. Divide both sides by 3 and you have it: <em>x</em> + 2 = 7.</p>
-        <p><b>5</b> is the value of <em>x</em>. The question asks for <em>x</em> + 2, so read the last line twice.</p></div></div></section>
+        <p><b>7</b> is correct. Divide both sides by 3 and you have it: <span class="keep"><em>x</em> + 2 = 7.</span></p>
+        <p><b>5</b> is the value of <em>x</em>. The question asks for <em>x</em> + 2, so read the last line twice.</p></div></div><div class="meander" aria-hidden="true"></div></section>
       </main>${foot()}</div>`;
     top();
   }
@@ -73,14 +77,14 @@
 
   function tests() {
     const list = sorted(), open = store.get(CURRENT);
-    page("tests", `<h1>Tests</h1>${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}
+    page("tests", "Tests", `${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}
       <p class="x-error" role="alert"></p>
-      ${list.length ? `<ul class="list">${list.map((t) => `<li><div><h2>${esc(t.title)}</h2><p>${about(t)}</p></div>
+      ${list.length ? `<ul class="list">${list.map((t, i) => `<li>${flower(12, 12, PETALS[i % PETALS.length])}<div><h2>${esc(t.title)}</h2><p>${about(t)}</p></div>
         <button class="btn${open ? " line" : ""}" data-a="start" data-test="${esc(t.id)}" aria-label="Start ${esc(t.title)}">Start</button></li>`).join("")}</ul>` : "<p>The first test is on its way.</p>"}`);
   }
 
   async function progress() {
-    const mine = ++turn, main = page("progress", "<h1>Progress</h1><p>Loading your tests…</p>");
+    const mine = ++turn, main = page("progress", "Progress", "<p>Loading your tests…</p>");
     let items;
     try {
       items = (await api.history()).items;
@@ -90,15 +94,15 @@
     }
     if (mine !== turn) return;
     const done = items.filter((i) => i.finished), open = store.get(CURRENT) && items.some((i) => i.id === store.get(CURRENT) && !i.finished);
-    main.innerHTML = `<h1>Progress</h1>${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}<p class="x-error" role="alert"></p>
+    main.innerHTML = `${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}<p class="x-error" role="alert"></p>
       ${done.length ? `<p class="lead">Each finished test is a flower. The more you got right, the more petals have colour.</p>
         <ul class="garden">${done.map((i, k) => `<li><a href="#/results/${esc(i.id)}">${flower(Math.round((i.right / i.total) * 12), 12, PETALS[k % PETALS.length])}
           <strong>${i.right} of ${i.total}</strong><span>${esc(i.title)}</span><span class="when">${date(i.finished)}</span></a></li>`).join("")}</ul>`
-      : `<p class="lead">Finish a test and its result will be kept here.</p>${open ? "" : '<p class="act"><a class="btn" href="#/tests">Choose a test</a></p>'}`}`;
+      : `<div class="empty-garden" aria-hidden="true">${[5, 8, 12, 8, 5].map((n) => flower(0, n)).join("")}</div><p class="lead">Finish a test and its result will be kept here.</p>${open ? "" : '<p class="act"><a class="btn" href="#/tests">Choose a test</a></p>'}`}`;
   }
 
   function aboutPage() {
-    page("about", `<h1>About</h1><div class="prose">
+    page("about", "About", `<div class="hanging" aria-hidden="true"></div><div class="prose">
       <h2>What this is</h2><p>${esc(config.name)} is practice for the digital SAT® exam, made for students in Uzbekistan. You work through timed sections as on the real exam, then see why each answer is right or wrong.</p>
       <h2>Why 1200</h2><p>In Uzbekistan an applicant with 1200 or more can compete for an additional state grant in bachelor's programmes whose entrance exams include the certificate's subjects. It is a right to compete, not a guaranteed place. The rule is in <a href="https://lex.uz/uz/docs/-7726569" target="_blank" rel="noopener">Cabinet of Ministers resolution No. 578</a>, annex 1, point 42. The ministry sets the details each year.</p>
       <h2>The questions</h2><p>We write every question ourselves, from the published description of the exam. Each answer is solved a second time without looking at the key before it goes on the site.</p>
@@ -108,13 +112,13 @@
   // -- results ---------------------------------------------------------------------------------------------------------
 
   async function results(id) {
-    const mine = ++turn, main = page("progress", "<p>Loading your results…</p>");
+    const mine = ++turn, main = page("progress", "Results", "<p>Loading your results…</p>");
     let r;
     try {
       r = await api.results(id);
     } catch (e) {
       if (mine !== turn) return;
-      if (e.status === 403) main.innerHTML = '<h1>This test is not finished yet</h1><p class="act"><a class="btn" href="#/tests">Go to the tests</a></p>';
+      if (e.status === 403) { retitle("This test is not finished yet"); main.innerHTML = '<p class="act"><a class="btn" href="#/tests">Go to the tests</a></p>'; }
       else sorry(main, e);
       return;
     }
@@ -122,7 +126,8 @@
     if (mine !== turn) return;
     const areas = new Map();
     r.items.forEach((q) => { const a = areas.get(q.area) || { section: q.section, right: 0, of: 0 }; a.of += 1; a.right += q.correct ? 1 : 0; areas.set(q.area, a); });
-    main.innerHTML = `<div class="results"><h1><span class="big-n">${r.right}</span> of ${r.total} correct</h1>
+    retitle(`${r.right} of ${r.total} correct`);
+    main.innerHTML = `<div class="results">
       <p class="lead">This is not a full test, so there is no score estimate. Use it to see which areas need work.</p>
       <h2>By area</h2><p>The more you get right, the more petals have colour.</p>
       <ul class="garden areas">${[...areas].map(([name, a]) => `<li>${flower(a.right, a.of, a.section === "Math" ? PETALS[1] : PETALS[0])}<strong>${a.right} of ${a.of}</strong><span>${esc(name)}</span></li>`).join("")}</ul>
@@ -166,7 +171,7 @@
 
   function route() {
     const [, name, id] = location.hash.split("/");
-    if (name === "test") return resume().catch((e) => sorry(page("", ""), e));
+    if (name === "test") return resume().catch((e) => sorry(page("", "", ""), e));
     leave();
     turn += 1;
     if (name === "tests") return tests();

@@ -174,10 +174,10 @@ class Attempt(Api):
 
 class Begin(Api):
     async def post(self, attempt_id, number):
-        attempt, _ = await self.attempt(attempt_id)
-        if not attempt["finished"] and int(number) == attempt["module"]:
-            await self.ask("begin_module", attempt)
-        self.finish(self.state(*await self.attempt(attempt_id)))
+        attempt, test = await self.attempt(attempt_id)
+        if not attempt["finished"] and not attempt["module_started"] and int(number) == attempt["module"]:
+            attempt = await self.ask("begin_module", attempt) or (await self.attempt(attempt_id))[0]
+        self.finish(self.state(attempt, test))
 
 
 class Module(Api):
@@ -191,8 +191,9 @@ class Module(Api):
         questions = test["modules"][attempt["module"]]["questions"]
         answers = {q["id"]: given[q["id"]].strip()[:8] for q in questions if isinstance(given.get(q["id"]), str)}
         last = attempt["module"] + 1 == len(test["modules"])
-        await self.ask("close_module", attempt, answers, content.score(test, {**attempt["answers"], **answers}) if last else None)
-        self.finish(self.state(*await self.attempt(attempt_id)))
+        score = content.score(test, {**attempt["answers"], **answers}) if last else None
+        attempt = await self.ask("close_module", attempt, answers, score) or (await self.attempt(attempt_id))[0]
+        self.finish(self.state(attempt, test))
 
 
 class Results(Api):

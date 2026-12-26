@@ -72,8 +72,9 @@ def main():
             return f'url("data:font/woff2;base64,{base64.b64encode(f.read()).decode()}")'
 
     def image(m):
+        kind = "webp" if m[1].endswith(".webp") else "svg+xml"
         with open(os.path.join(ROOT, "public", "img", m[1]), "rb") as f:
-            return f'url("data:image/svg+xml;base64,{base64.b64encode(f.read()).decode()}")'
+            return f'url("data:image/{kind};base64,{base64.b64encode(f.read()).decode()}")'
 
     css = re.sub(r'url\("\.\./fonts/([^"]+)"\)', font, read("public", "css", "site.css")) + read("public", "css", "exam.css")
     css = re.sub(r'url\("\.\./img/([^"]+)"\)', image, css)

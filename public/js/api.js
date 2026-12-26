@@ -15,6 +15,7 @@
   }
   window.examApi = {
     config: () => call("/config"),
+    history: () => call("/attempts"),
     start: (test) => call("/attempts", { test }),
     state: (id) => call(`/attempts/${id}`),
     begin: (id, n) => call(`/attempts/${id}/modules/${n}/begin`, {}),

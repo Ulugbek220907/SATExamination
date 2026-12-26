@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """All automated tests. Uses its own small test, so it runs without the real questions."""
 
+import asyncio
+import http.server
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.parse
 
 import tornado.testing
 
@@ -103,6 +107,62 @@ class Content(unittest.TestCase):
         self.assertEqual([f for f in listed if f != "content/.gitkeep"], [])
 
 
+class Tables(unittest.TestCase):
+    """The Supabase store against a stand-in for its REST API. scripts/rehearse_supabase.sh does it with a real database."""
+
+    def setUp(self):
+        asked, answers = self.asked, self.answers = [], []
+
+        class Rest(http.server.BaseHTTPRequestHandler):
+            def answer(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                asked.append((self.command, urllib.parse.unquote(self.path), dict(self.headers), json.loads(body) if body else None))
+                code, rows = answers.pop(0)
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(json.dumps(rows).encode())
+
+            do_GET = do_POST = do_PATCH = answer
+
+            def log_message(self, *args):
+                pass
+
+        self.http = http.server.HTTPServer(("127.0.0.1", 0), Rest)
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        self.db = store.SupabaseStore(f"http://127.0.0.1:{self.http.server_port}", "sb_secret_test")
+
+    def tearDown(self):
+        self.http.shutdown()
+        self.http.server_close()
+
+    def test_a_module_closes_once(self):
+        attempt = {"id": "a", "module": 1, "answers": {"r1": "B"}}
+        self.answers += [(200, [{"id": "a"}]), (200, [])]
+        self.assertTrue(self.db.close_module(attempt, {"m1": "7"}, (2, 3)))
+        self.assertFalse(self.db.close_module(attempt, {"m1": "8"}, (2, 3)))
+        method, path, headers, body = self.asked[0]
+        self.assertEqual((method, body["answers"], body["module"], body["correct"], body["total"]), ("PATCH", {"r1": "B", "m1": "7"}, 2, 2, 3))
+        for part in ("id=eq.a", "module=eq.1", "module_started=not.is.null", "finished=is.null"):
+            self.assertIn(part, path)
+        self.assertEqual((headers.get("Apikey") or headers.get("apikey"), headers.get("Authorization")), ("sb_secret_test", None))
+
+    def test_trouble(self):
+        self.answers += [(503, {}), (200, [])]
+        self.assertIsNone(self.db.get("a"))  # a second try helps
+        self.answers += [(503, {}), (401, {})]
+        with self.assertLogs("exam.store"), self.assertRaises(store.StoreError):
+            self.db.create("t")  # an insert is never sent twice
+        self.assertEqual(len(self.asked), 3)
+
+    def test_only_sound_tests_are_shown(self):
+        broken = {**fixture(), "id": "broken", "modules": []}
+        self.answers += [(200, [{"body": fixture()}, {"body": broken}])]
+        app = server.make_app(db=self.db)
+        with self.assertLogs("exam"):
+            asyncio.run(server.read_tests(app))
+        self.assertEqual(list(app.settings["tests"]), ["t"])
+
+
 class Server(tornado.testing.AsyncHTTPTestCase):
     def get_app(self):
         self.db = store.SqliteStore(":memory:")
@@ -147,8 +207,24 @@ class Server(tornado.testing.AsyncHTTPTestCase):
         a = self.db.create("t")
         self.db.begin_module(a)
         a = self.db.get(a["id"])
-        self.assertTrue(self.db.close_module(a, {"r1": "B"}, last=False))
-        self.assertFalse(self.db.close_module(a, {"r1": "A"}, last=False))
+        self.assertTrue(self.db.close_module(a, {"r1": "B"}))
+        self.assertFalse(self.db.close_module(a, {"r1": "A"}))
+
+    def test_history_is_for_this_browser_only(self):
+        self.assertEqual(self.call("/api/attempts")[1], {"items": []})
+        _, s, r = self.call("/api/attempts", {"test": "t"})
+        cookie = r.headers["Set-Cookie"]
+        self.assertIn("HttpOnly", cookie)
+        mine = {"Cookie": cookie.split(";")[0]}
+        base = f"/api/attempts/{s['id']}/modules/"
+        for number, answers in ((0, {"r1": "B", "r2": "A"}), (1, {"m1": "7.5"})):
+            self.call(f"{base}{number}/begin", {})
+            self.call(f"{base}{number}", {"answers": answers})
+        self.assertEqual(self.call("/api/attempts", {"test": "t"}, **mine)[2].headers["Set-Cookie"].split(";")[0], mine["Cookie"])
+        items = self.call("/api/attempts", **mine)[1]["items"]
+        self.assertEqual([(i["title"], i["right"], i["total"], bool(i["finished"])) for i in items], [("T", None, None, False), ("T", 2, 3, True)])
+        for other in ("visitor=00000000-0000-0000-0000-000000000000", "visitor=x' or 1=1"):
+            self.assertEqual(self.call("/api/attempts", **{"Cookie": other})[1], {"items": []})
 
     def test_bad_requests(self):
         self.assertEqual(self.call("/api/attempts", {"test": "no"})[0], 404)
@@ -167,6 +243,12 @@ class Server(tornado.testing.AsyncHTTPTestCase):
         self.assertEqual(r.code, 200)
         self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
         self.assertIn("trademark registered by the College Board", self.fetch("/js/app.js").body.decode())
+        self.assertEqual(self.fetch("/img/suzani.svg").headers["Content-Type"], "image/svg+xml")
+
+    def test_no_ornament_in_the_exam(self):
+        """The exam screen stays plain."""
+        for path in ("/css/exam.css", "/js/exam.js"):
+            self.assertNotRegex(self.fetch(path).body.decode(), r"\.svg|--display|class=.band")
 
 
 if __name__ == "__main__":

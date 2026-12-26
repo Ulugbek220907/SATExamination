@@ -4,7 +4,7 @@ A practice site for the digital SAT for students in Uzbekistan, by the owner of 
 practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat, updated the same day with the stage 0 findings. The exam's skills, shares and
+Written on 24 Dec 2026 in the TestDay chat, updated on 26 Dec 2026. The exam's skills, shares and
 our question plan are in [docs/SPEC.md](docs/SPEC.md).
 
 ## Where things are
@@ -14,14 +14,22 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Test files: format, checks, what the browser may see | `exam/content.py` |
 | Marking of typed answers by value | `exam/marking.py` |
 | Question markup: `$...$` maths to MathML, xy-graphs and bar graphs to SVG, `[[...]]` underlined; no library to download | `exam/markup.py` |
-| Attempts (SQLite now; Supabase tables are ready but nothing reads them yet) | `exam/store.py`, `supabase/schema.sql` |
-| Exam screen, home and results, scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
+| Attempts: Supabase when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set (tests come from there too), SQLite otherwise | `exam/store.py`, `supabase/schema.sql` |
+| One SQL file with the tables and all tests, for the owner to paste into Supabase; a rehearsal on a real local Postgres | `scripts/make_setup_sql.py`, `scripts/rehearse_supabase.sh` |
+| Ornament (suzani, plate, tulip band, caravan), drawn by code | `scripts/make_ornaments.py`, `public/img/` |
+| Exam screen; home, tests, progress, about and results (`#/...` addresses); scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
 | All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
 
 Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
 
-Trial hosting: `render.yaml` (Render, free plan). The service sleeps after 15 idle minutes and then forgets all attempts, which are
-in SQLite. Tests are added there as Secret Files (`CONTENT_DIR=/etc/secrets`, 1 MB in total), and `NOINDEX=1` keeps it out of search.
+Trial hosting: `render.yaml` (Render, free plan), `NOINDEX=1` keeps it out of search. The service was `reach1200`; the owner asked for the
+project's name, so it is `saturation` from 26 Dec 2026 (Render makes a new service for a new name; the owner deletes the old one).
+The service sleeps after 15 idle minutes. Without Supabase it then forgets all attempts, and tests are Secret Files (`CONTENT_DIR=/etc/secrets`).
+
+The owner's new Supabase project is in another Google account, so the Supabase tools here do not see it. They show only "CIFS": never touch
+that one. The owner runs the SQL file and types the keys into Render.
+
+There is no sign-in yet. A random number in an HttpOnly cookie (`visitor`) ties a browser to its attempts; About says so to students.
 
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
@@ -32,7 +40,8 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - Working name **SATuration**, set in one place, `SITE_NAME`. The final name and domain are settled before launch, with the
   trademark rule below in view.
 - Everything on the site is in English, explanations too. Nothing extra on the pages.
-- Design close to TestDay's, own name. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+- Design close to TestDay's, own name. On 26 Dec 2026 the owner asked for national patterns, richer than TestDay's: lapis, suzani cloth, madder
+  red, Rishtan green, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
   TestDay (Lenis glide, everywhere outside the exam).
 - Claude merges its own PRs here once tests and CI pass.
 - The owner opens a new Supabase project for all data and makes the repository private later.

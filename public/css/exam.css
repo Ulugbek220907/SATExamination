@@ -1,5 +1,5 @@
 /* The exam screen. White, plain and steady: nothing here moves except the clock. */
-body.in-exam { background: #fff; --ground: #fff; --paper: #f5f6f8; --rule: #d3d7de; --field: #eceef2; }
+body.in-exam { background: #fff; --ink: #0f1a30; --ink-2: #2d3950; --muted: #4a566b; --edge: #767f90; --hue: #f0532d; --ground: #fff; --paper: #f5f6f8; --rule: #d3d7de; --field: #eceef2; }
 .x { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .x-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px clamp(14px, 2.5vw, 32px); border-bottom: 1px solid var(--rule); }
 .x-top h1 { font-size: 1.05rem; line-height: 1.2; letter-spacing: -0.01em; }
@@ -88,5 +88,4 @@ u { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
   .table-box table { font-size: .94rem; } .table-box th, .table-box td { padding: 8px 5px; }
   .x-foot .btn { padding: 0 18px; } .x-tool { padding: 0 10px; font-size: .9rem; }
   .r summary { grid-template-columns: 1fr auto; padding: 10px 0; } .r .s { grid-row: 2; grid-column: 1 / -1; margin-top: -10px; }
-  .areas li { grid-template-columns: 1fr auto; } .dots { display: none; }
 }

@@ -233,5 +233,12 @@
     shown();
   });
 
-  window.examScreen = { show, store, esc };
+  /** Leaves the test, for example with the browser's Back button. Answers are saved here already; the clock keeps running. */
+  function leave() {
+    clearInterval(tick);
+    s = null;
+    document.body.classList.remove("in-exam");
+  }
+
+  window.examScreen = { show, leave, store, esc };
 })();

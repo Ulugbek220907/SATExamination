@@ -32,19 +32,21 @@ API = """
     return { id, finished: false, started: true, module: { ...m, questions }, left: Math.max(0, Math.round(m.seconds - (Date.now() - a.begun) / 1000)) };
   };
   const value = (t) => { const [a, b] = t.replace("-", "").split("/"); return (t[0] === "-" ? -1 : 1) * (b === undefined ? Number(a || NaN) : Number(a || NaN) / Number(b || NaN)); };
+  const marked = (id) => D.review.items.map((q) => {
+    const given = get(id).answers[q.id] || "";
+    const correct = q.type === "choice" ? given === q.answer : Boolean(given) && q.answer.split(" or ").some((k) => Math.abs(value(k) - value(given)) < 1e-9);
+    return { ...q, given, correct };
+  });
   window.examApi = {
     config: async () => D.config,
-    start: async () => { const id = "p" + Date.now(); all = { [id]: { module: 0, begun: 0, answers: {} } }; save(); return state(id); },
+    history: async () => ({ items: Object.keys(all).reverse().map((id) => ({ id, title: D.config.tests[0].title, created: all[id].at, finished: all[id].end || null,
+      right: all[id].end ? marked(id).filter((q) => q.correct).length : null, total: D.review.items.length })) }),
+    start: async () => { const id = "p" + Date.now(); all[id] = { module: 0, begun: 0, answers: {}, at: Date.now() / 1000 }; save(); return state(id); },
     state: async (id) => state(id),
     begin: async (id, n) => { const a = get(id); if (a.module === n && !a.begun) { a.begun = Date.now(); save(); } return state(id); },
-    submit: async (id, n, answers) => { const a = get(id); if (a.module === n && a.begun) { Object.assign(a.answers, answers); a.module += 1; a.begun = 0; save(); } return state(id); },
+    submit: async (id, n, answers) => { const a = get(id); if (a.module === n && a.begun) { Object.assign(a.answers, answers); a.module += 1; a.begun = 0; if (a.module === D.modules.length) a.end = Date.now() / 1000; save(); } return state(id); },
     results: async (id) => {
-      const a = get(id).answers;
-      const items = D.review.items.map((q) => {
-        const given = a[q.id] || "";
-        const correct = q.type === "choice" ? given === q.answer : Boolean(given) && q.answer.split(" or ").some((k) => Math.abs(value(k) - value(given)) < 1e-9);
-        return { ...q, given, correct };
-      });
+      const items = marked(id);
       return { ...D.review, items, right: items.filter((q) => q.correct).length };
     },
   };
@@ -69,12 +71,17 @@ def main():
         with open(os.path.join(ROOT, "public", "fonts", m[1]), "rb") as f:
             return f'url("data:font/woff2;base64,{base64.b64encode(f.read()).decode()}")'
 
+    def image(m):
+        with open(os.path.join(ROOT, "public", "img", m[1]), "rb") as f:
+            return f'url("data:image/svg+xml;base64,{base64.b64encode(f.read()).decode()}")'
+
     css = re.sub(r'url\("\.\./fonts/([^"]+)"\)', font, read("public", "css", "site.css")) + read("public", "css", "exam.css")
+    css = re.sub(r'url\("\.\./img/([^"]+)"\)', image, css)
     scripts = [read("public", "js", "vendor", "lenis.min.js"), read("public", "js", "smooth.js"), API, read("public", "js", "exam.js"), read("public", "js", "app.js")]
     page = read("public", "index.html")
     page = re.sub(r'<link rel="stylesheet"[^>]*>\n', "", page)
     page = re.sub(r'<script src=[^>]*></script>\n', "", page)
-    page = page.replace("</title>", '</title>\n<meta name="claude:search" content="A practice exam for the digital SAT: ten questions in two timed '
+    page = page.replace("</title>", '</title>\n<meta name="claude:search" content="A practice exam for the digital SAT, in the colours of Uzbek embroidery: two timed '
                         'sections, with a question map, marks for review, typed math answers and an explanation of every answer at the end.">', 1)
     page = page.replace("</head>", f"<style>{css}</style>\n</head>")
     body = f'<script type="application/json" id="data">{json.dumps(data, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script>\n'

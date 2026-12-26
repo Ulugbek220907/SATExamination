@@ -62,7 +62,7 @@
       <div class="rows"><p class="x-error" role="alert"></p><ul>
         ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
         <p class="note">No sign-up. Your results stay on the <a href="#/progress">Progress</a> page of this browser.</p></div>
-      </main>${foot()}</div>`;
+      <div class="branch" aria-hidden="true"></div></main>${foot()}</div>`;
     top();
   }
 

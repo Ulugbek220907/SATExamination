@@ -47,6 +47,21 @@
 
   const sorted = () => [...config.tests].sort((a, b) => b.questions - a.questions);
 
+  /** The branch in a light breeze: a film laid over the same picture. It comes after the page, and not to slow or data-saving connections. */
+  function sway(box) {
+    const net = navigator.connection || {};
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || net.saveData || /2g|3g/.test(net.effectiveType || "")) return;
+    const film = document.createElement("video");
+    film.muted = film.loop = film.playsInline = true;
+    film.src = "img/pomegranate.mp4";
+    const watch = () => new IntersectionObserver((seen) => {
+      if (!seen[seen.length - 1].isIntersecting) { film.pause(); return; }
+      if (!film.isConnected) box.append(film);
+      film.play().catch(() => { /* the picture stays */ });
+    }, { threshold: .05 }).observe(box);
+    if (document.readyState === "complete") watch(); else addEventListener("load", watch, { once: true });
+  }
+
   function home() {
     document.body.classList.remove("in-exam");
     const tests = sorted(), open = store.get(CURRENT), openTest = store.get(CURRENT_TEST), known = tests.some((t) => t.id === openTest);
@@ -63,6 +78,7 @@
         ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
         <p class="note">No sign-up. Your results stay on the <a href="#/progress">Progress</a> page of this browser.</p></div>
       <div class="branch" aria-hidden="true"></div></main>${foot()}</div>`;
+    sway(app.querySelector(".branch"));
     top();
   }
 

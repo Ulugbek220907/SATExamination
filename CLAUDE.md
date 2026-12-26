@@ -49,7 +49,8 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - The home page follows TestDay's layout (a quiet third on the left, headline and test rows on the right), one screen and the footer. The
   owner had the plate, the exam facts, the large suzani and the meander taken off it. The owner also
   rejected a drawn flower with the score in it (26 Dec 2026) and made the pomegranate branch on the left in Google Flow (`public/img/pomegranate.webp`, white cut out); it
-  grows from behind the footer's edge, bud to open flower, as the headline says. A gently moving version of it is planned. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+  grows from behind the footer's edge, bud to open flower, as the headline says. The owner's film of it in a light breeze (`pomegranate.mp4`: forward, then back, so it loops) plays over the
+  picture; slow connections, data saving and reduced motion keep the picture. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
   TestDay (Lenis glide, everywhere outside the exam).
 - Claude merges its own PRs here once tests and CI pass.
 - The owner opens a new Supabase project for all data and makes the repository private later.

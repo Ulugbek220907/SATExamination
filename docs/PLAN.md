@@ -40,7 +40,8 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [x] Sahifalar: bosh sahifa, Tests, Progress, About; TestDay tuzilishidagi bosh sahifa, naqshlar, pastda karvon va katta nom
 - [x] Server Supabase bilan ishlaydi: savollar ham, natijalar ham o'sha yerda. Mahalliy Postgres'da sinalgan
 - [x] Egasi Supabase'da tayyor SQL faylni ishga tushirdi, Render'ga kalitlarni kiritdi (26.12.2026, jonli saytda tekshirildi)
-- [ ] Bosh sahifaning chap tomoniga egasi Google Flow'da rasm tayyorlaydi
+- [x] Bosh sahifaning chap tomonida egasi Google Flow'da tayyorlagan anor shoxi
+- [ ] Shoxning yengil harakatlanadigan videosi (egasi Google Flow'da tayyorlaydi)
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [ ] Kirish: email kodi va Google (xat yuborish xizmati kerak). Hozircha natijalar brauzerga berilgan tasodifiy raqam bo'yicha saqlanadi. Birinchi test ro'yxatdan o'tmasdan ochiladi
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv

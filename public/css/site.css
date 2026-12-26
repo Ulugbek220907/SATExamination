@@ -84,7 +84,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
   .glaze { flex-direction: column; justify-content: flex-end; }
   .plate { position: relative; right: auto; top: auto; transform: none; width: 132vw; margin: -66vw 0 0; }
   .glaze .two { padding-top: 40px; }
-  .caravan { background-position-x: 10%; }
+  .foot .caravan { background-position-x: 10%; }
 }
 @media (max-width: 399px) { .top { gap: 0 12px; } .top nav { gap: 12px; font-size: .95rem; } .brand { font-size: 1.2rem; gap: 7px; } .brand .flower { width: 26px; height: 26px; } }
 

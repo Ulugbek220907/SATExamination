@@ -49,7 +49,7 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - The home page follows TestDay's layout (a quiet third on the left, test rows on the right), one screen and the footer. The
   owner had the plate, the exam facts, the large suzani and the meander taken off it. The owner also
   rejected a drawn flower with the score in it (26 Dec 2026) and made the pomegranate branch on the left in Google Flow (`public/img/pomegranate.webp`, white cut out); it
-  grows from behind the footer's edge. The owner removed the headline ("Reach 1200, petal by petal"): the test names are the large type.
+  grows from behind the footer's edge. The owner removed the flower logo beside the name (the name alone is the mark) and the headline ("Reach 1200, petal by petal"): the test names are the large type.
   One turn of the wheel goes to the footer and one goes back, with no small stops between. The owner's film of it in a light breeze (`pomegranate.mp4`: forward, then back, so it loops) plays over the
   picture; slow connections, data saving and reduced motion keep the picture. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
   TestDay (Lenis glide, everywhere outside the exam).

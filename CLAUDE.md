@@ -16,7 +16,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Question markup: `$...$` maths to MathML, xy-graphs and bar graphs to SVG, `[[...]]` underlined; no library to download | `exam/markup.py` |
 | Attempts: Supabase when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set (tests come from there too), SQLite otherwise | `exam/store.py`, `supabase/schema.sql` |
 | One SQL file with the tables and all tests, for the owner to paste into Supabase; a rehearsal on a real local Postgres | `scripts/make_setup_sql.py`, `scripts/rehearse_supabase.sh` |
-| Ornament (suzani, plate, tulip band, caravan), drawn by code | `scripts/make_ornaments.py`, `public/img/` |
+| Ornament (suzani, medallion, bands), drawn by code | `scripts/make_ornaments.py`, `public/img/` |
 | Exam screen; home, tests, progress, about and results (`#/...` addresses); scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
 | All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
 
@@ -42,10 +42,14 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
   trademark rule below in view.
 - Everything on the site is in English, explanations too. Nothing extra on the pages.
 - Design close to TestDay's, own name. On 26 Dec 2026 the owner asked for national patterns, richer than TestDay's: lapis, suzani cloth, madder
-  red, Rishtan green, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none.
+  red, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none.
 - The footer on every page: the big name on the horizon and the owner's caravan picture (made with Google Flow, sky cut out,
   `public/img/caravan*.webp`) passing in front of it. The owner did not want the other generated pictures. TestDay's bands (stars, vine,
-  meander, arches) are used on all pages at the owner's wish. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
+  arches) are used on all pages at the owner's wish.
+- The home page follows TestDay's layout (a quiet third on the left, headline and test rows on the right), one screen and the footer. The
+  owner had the plate, the exam facts, the large suzani and the meander taken off it. The owner also
+  rejected a drawn flower with the score in it (26 Dec 2026) and makes the picture for the left third in Google Flow, in the caravan's
+  engraved style. Scrolling as on the owner's `ulugbekisoqov` (one panel per turn, home page) and
   TestDay (Lenis glide, everywhere outside the exam).
 - Claude merges its own PRs here once tests and CI pass.
 - The owner opens a new Supabase project for all data and makes the repository private later.

@@ -28,9 +28,8 @@
   const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
     <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
   /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
-  const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><p class="foot-lead">For students in Uzbekistan</p>
-      <div><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
-      <p class="foot-note">SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site. © ${new Date().getFullYear()}</p></div></div>
+  const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
+      <p class="foot-note">SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site. © ${new Date().getFullYear()}</p></div>
       <div class="scene" aria-hidden="true"><p class="word">${esc(config.name)}</p><div class="caravan"></div></div></footer>`;
 
   function page(here, title, body) {
@@ -68,12 +67,11 @@
     const count = tests.reduce((n, t) => n + t.questions, 0);
     const row = (t, i) => {
       const [name] = t.title.split(/[,:]/), here = open && t.id === openTest, main = open ? here : i === 0;
-      return `<li><h2>${esc(name)}</h2><p>${t.sections.map((x) => `${x.questions} ${esc(x.name)}`).join(", ")}<span>${t.questions} questions, ${t.minutes} minutes</span></p>
+      return `<li><h2>${esc(name)}</h2><p>${t.sections.map((x) => `<b>${x.questions} ${esc(x.name)}</b>`).join(", ")}<span>${t.questions} questions, ${t.minutes} minutes</span></p>
         <button class="btn${main ? "" : " line"}" data-a="${here ? "resume" : "start"}" data-test="${esc(t.id)}" aria-label="${here ? "Continue" : "Start"} ${esc(name)}">${here ? "Continue" : "Start"}</button></li>`;
     };
     app.innerHTML = `<div class="page home">${head("")}<main class="panel hero"><div class="lattice" aria-hidden="true"></div>
-      <h1>Reach 1200,<br>petal by petal</h1>
-      <p class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</p>
+      <h1 class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</h1>
       <div class="rows"><p class="x-error" role="alert"></p><ul>
         ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
         <p class="note">No sign-up. Your results stay on the <a href="#/progress">Progress</a> page of this browser.</p></div>

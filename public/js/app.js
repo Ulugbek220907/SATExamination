@@ -25,7 +25,7 @@
 
   const LINKS = [["tests", "Tests"], ["progress", "Progress"], ["about", "About"]];
   const BELT = '<div class="belt" aria-hidden="true"></div>';
-  const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
+  const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${esc(config.name)}</a>
     <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
   /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
   const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>

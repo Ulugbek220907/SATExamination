@@ -8,7 +8,7 @@
 @font-face { font-family: "Schibsted Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"); size-adjust: 105.2%; ascent-override: 92.8%; descent-override: 24.5%; line-gap-override: 0%; }
 :root {
   --ground: #f5efe1; --field: #e8dfc9; --paper: #fdfaf2; --ink: #0c1d57; --ink-2: #2a3866; --muted: #505b7e; --rule: #d9cfb6; --edge: #7a82a0;
-  --lapis: #14328f; --cloth: #f5efe1; --madder: #c4272d; --saffron: #efb431; --belt: 22px; --arch: clamp(12px, .5rem + 1.1vw, 22px);
+  --lapis: #14328f; --cloth: #f5efe1; --madder: #c4272d; --saffron: #efb431; --belt: 22px; --belt-blue: #2f6fd0; --arch: clamp(12px, .5rem + 1.1vw, 22px);
   --hue: #c4272d; --ok: #1a6b3a; --ok-soft: #dceadb; --bad: #ad2227; --bad-soft: #f6dcd6;
   --font: "Schibsted Grotesk", "Schibsted Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --display: "El Messiri", Georgia, "Times New Roman", serif;
@@ -42,8 +42,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .top a { min-height: 44px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .top nav { display: flex; gap: clamp(16px, 2.2vw, 30px); }
 .top nav a:hover, .top nav [aria-current] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
-.brand { font: 700 1.5rem/1 var(--display); gap: 10px; }
-.brand .flower { width: 34px; height: 34px; }
+.brand { font: 700 1.5rem/1 var(--display); }
 .flower { display: block; overflow: visible; }
 .flower .empty { fill: none; stroke: var(--edge); stroke-width: 1.6; }
 .band { height: 60px; background: url("../img/band.svg") center / auto 100% repeat-x; flex: none; position: relative; }
@@ -52,7 +51,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .belt::before, .vine, .foot::before, .title h1::after, .lattice, .title::before {
   content: ""; display: block; background: var(--saffron); -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: auto 100%; mask-size: auto 100%;
 }
-.belt { height: var(--belt); background: #0c1d57; position: relative; z-index: 2; flex: none; }
+.belt { height: var(--belt); background: var(--belt-blue); position: relative; z-index: 2; flex: none; }
 .belt::before { height: 100%; -webkit-mask-size: auto 16px; mask-size: auto 16px; -webkit-mask-image: url("../img/girih.svg"); mask-image: url("../img/girih.svg"); }
 .title h1::after { --d: 22px; width: calc(var(--d) * 4.7); height: var(--d); margin-top: 20px; -webkit-mask-position: calc(var(--d) * -.19) center; mask-position: calc(var(--d) * -.19) center; -webkit-mask-image: url("../img/girih.svg"); mask-image: url("../img/girih.svg"); }
 .vine { height: clamp(48px, 2.25rem + 3.2vw, 84px); -webkit-mask-image: url("../img/islimi.svg"); mask-image: url("../img/islimi.svg"); }
@@ -63,7 +62,6 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 
 /* Home, laid out as on TestDay: a quiet third on the left, the headline and the tests in the other two. */
 .home .top { position: relative; z-index: 1; }
-.home .brand .flower path { fill: var(--madder); }
 .hero { flex: 1; display: grid; align-content: start; gap: 28px; padding: clamp(28px, 6vh, 84px) var(--gutter) var(--below); overflow: clip visible; }
 .hero > * { position: relative; min-width: 0; }
 .hero .lattice { position: absolute; top: -80px; background: var(--lapis); opacity: .075; }
@@ -89,7 +87,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
   .hero .branch { justify-self: stretch; position: absolute; grid-area: 2 / 1 / 3 / 2; inset: 0 0 calc(-1 * var(--below) - 26px); width: auto; aspect-ratio: auto; margin: 0; }
   .rows li { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; min-height: clamp(120px, 25vh, 260px); } .rows li p { grid-row: auto; } .rows .btn { grid-area: auto; }
 }
-@media (max-width: 400px) { .page .brand { font-size: 1.25rem; gap: 7px; } .page .brand .flower { width: 26px; height: 26px; } .page .top { column-gap: 12px; } .page .top nav { gap: 13px; } }
+@media (max-width: 400px) { .page .brand { font-size: 1.25rem; } .page .top { column-gap: 12px; } .page .top nav { gap: 13px; } }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 28px; color: var(--muted); }
 .x-error:not(:empty) { margin-top: 12px; }
 
@@ -111,7 +109,6 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 }
 
 .inner .top { position: relative; z-index: 1; background: var(--lapis); color: var(--cloth); }
-.inner .brand .flower path { fill: var(--cloth); }
 .title { position: relative; overflow: hidden; background: var(--lapis); color: var(--cloth); padding: clamp(28px, 5vw, 72px) var(--gutter) clamp(36px, 5vw, 72px); }
 .title h1 { position: relative; font-size: clamp(2.7rem, 1.6rem + 5vw, 6.4rem); line-height: 1; max-width: 62vw; }
 .title .moon { position: absolute; width: clamp(230px, 38vw, 620px); right: -6vw; top: 50%; transform: translateY(-50%); }

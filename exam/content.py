@@ -104,7 +104,8 @@ def _stimulus(q):
 
 def summary(test):
     return {"id": test["id"], "title": test["title"], "questions": sum(len(m["questions"]) for m in test["modules"]),
-            "minutes": round(sum(m["seconds"] for m in test["modules"]) / 60)}
+            "minutes": round(sum(m["seconds"] for m in test["modules"]) / 60),
+            "sections": [{"name": SECTIONS[m["section"]], "questions": len(m["questions"])} for m in test["modules"]]}
 
 
 def public_question(q):

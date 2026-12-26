@@ -1,6 +1,6 @@
 # SAT sayti: reja
 
-**Hozirgi bosqich: 2.** To'liq testning birinchi 49 ta savoli yozildi, sayt milliy naqshli dizaynga o'tdi va Supabase'ga ulanishga tayyor (26.12.2026). Egasi ko'rib chiqadi. Har bosqich tugaganda shu qator va belgilar yangilanadi.
+**Hozirgi bosqich: 2.** To'liq testning birinchi 49 ta savoli yozildi, sayt milliy naqshli dizaynga o'tdi va Supabase'ga ulandi (26.12.2026). Egasi ko'rib chiqadi. Har bosqich tugaganda shu qator va belgilar yangilanadi.
 
 **Maqsad:** O'zbekistondagi o'quvchi haqiqiy imtihondagidek SAT testini ishlaydi, taxminiy ballini ko'radi va qaysi mavzuda ball yo'qotayotganini biladi. Asosiy mo'ljal 1200+ ball: shu balldan davlat granti uchun imkoniyat ochiladi (rasmiy matn topildi: [578-son qaror, 1-ilova, 42-band](https://lex.uz/uz/docs/-7726569). 1200 ball tanlovda qatnashish huquqini beradi, joyni kafolatlamaydi).
 
@@ -37,9 +37,10 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [ ] 1200 gacha nima yetishmayotgani
 
 ## 4. Saytga chiqarish
-- [x] Sahifalar: bosh sahifa, Tests, Progress, About; suzani, Rishton lagani va karvon naqshlari
+- [x] Sahifalar: bosh sahifa, Tests, Progress, About; TestDay tuzilishidagi bosh sahifa, naqshlar, pastda karvon va katta nom
 - [x] Server Supabase bilan ishlaydi: savollar ham, natijalar ham o'sha yerda. Mahalliy Postgres'da sinalgan
-- [ ] Egasi Supabase'da tayyor SQL faylni ishga tushiradi, Render'ga `SUPABASE_URL` va `SUPABASE_SECRET_KEY` ni kiritadi
+- [x] Egasi Supabase'da tayyor SQL faylni ishga tushirdi, Render'ga kalitlarni kiritdi (26.12.2026, jonli saytda tekshirildi)
+- [ ] Bosh sahifaning chap tomoniga egasi Google Flow'da rasm tayyorlaydi
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [ ] Kirish: email kodi va Google (xat yuborish xizmati kerak). Hozircha natijalar brauzerga berilgan tasodifiy raqam bo'yicha saqlanadi. Birinchi test ro'yxatdan o'tmasdan ochiladi
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv

@@ -3,7 +3,7 @@
   "use strict";
   const api = window.examApi, { store, esc, show, leave } = window.examScreen;
   const app = document.getElementById("app");
-  const CURRENT = "exam:current";
+  const CURRENT = "exam:current", CURRENT_TEST = "exam:test"; // the open attempt, and which test it is
   const PETALS = ["#c4272d", "#2b5ba3", "#7b1b2d", "#1f6d4e"];
   let config = { name: "", tests: [] };
   let turn = 0; // the page being drawn; a slow answer for an earlier page is dropped
@@ -28,10 +28,10 @@
   const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${flower(8, 8)}${esc(config.name)}</a>
     <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
   /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
-  const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in">
-      <nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
-      <div class="foot-text"><p>SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site.</p>
-      <p>All questions here are our own. None of them comes from an official test.</p></div></div><div class="scene" aria-hidden="true"><p class="word">${esc(config.name)}</p><div class="caravan"></div></div><div class="meander" aria-hidden="true"></div></footer>`;
+  const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><p class="foot-lead">For students in Uzbekistan</p>
+      <div><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
+      <p class="foot-note">SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site. © ${new Date().getFullYear()}</p></div></div>
+      <div class="scene" aria-hidden="true"><p class="word">${esc(config.name)}</p><div class="caravan"></div></div></footer>`;
 
   function page(here, title, body) {
     document.body.classList.remove("in-exam");
@@ -45,28 +45,23 @@
 
   // -- home ------------------------------------------------------------------------------------------------------------
 
-  /** One main button for the longest test; the others are a quiet link. */
-  function offer(tests) {
-    if (store.get(CURRENT)) return '<p class="act"><button class="btn big" data-a="resume">Continue your test</button></p>';
-    return `<p class="act"><button class="btn big" data-a="start" data-test="${esc(tests[0].id)}">Start the test</button><span>${about(tests[0])}. No sign-up.</span></p>
-      ${tests.slice(1, 2).map((t) => `<p class="other"><button data-a="start" data-test="${esc(t.id)}">Or a short one: ${about(t)}</button></p>`).join("")}`;
-  }
   const sorted = () => [...config.tests].sort((a, b) => b.questions - a.questions);
 
   function home() {
     document.body.classList.remove("in-exam");
-    const tests = sorted();
-    app.innerHTML = `<div class="page">${head("")}<main>
-      <section class="panel hero"><div class="hero-in"><h1>Reach 1200</h1>
-        <p class="lead">Practice for the digital SAT® exam. Every answer is explained.</p>
-        ${tests.length ? offer(tests) : '<p class="act">The first test is on its way.</p>'}
-        <p class="x-error" role="alert"></p></div><div class="suzani" role="img" aria-label="An embroidered tree of life with red and blue flowers and two birds"></div></section>
-      <section class="panel cloth"><div class="band" aria-hidden="true"></div><div class="wrap two"><h2>What the real exam asks of you</h2><div class="moon" aria-hidden="true"></div><dl class="rows">
-        <div><dt>Reading and Writing</dt><dd>54 questions<br>64 minutes</dd></div><div><dt>Math</dt><dd>44 questions<br>70 minutes</dd></div>
-        <div><dt>Two modules in each section</dt><dd>The first one decides how hard the second will be</dd></div><div><dt>Score</dt><dd>400 to 1600</dd></div></dl></div></section>
-      <section class="panel glaze"><div class="plate" aria-hidden="true"></div><div class="wrap two"><div class="demo"><h2>Learn from every answer</h2><p class="q">If 3<em>x</em> + 6 = 21, what is the value of <em>x</em> + 2?</p>
-        <p><b>7</b> is correct. Divide both sides by 3 and you have it: <span class="keep"><em>x</em> + 2 = 7.</span></p>
-        <p><b>5</b> is the value of <em>x</em>. The question asks for <em>x</em> + 2, so read the last line twice.</p></div></div><div class="meander" aria-hidden="true"></div></section>
+    const tests = sorted(), open = store.get(CURRENT), openTest = store.get(CURRENT_TEST), known = tests.some((t) => t.id === openTest);
+    const count = tests.reduce((n, t) => n + t.questions, 0);
+    const row = (t, i) => {
+      const [name] = t.title.split(/[,:]/), here = open && t.id === openTest, main = open ? here : i === 0;
+      return `<li><h2>${esc(name)}</h2><p>${t.sections.map((x) => `${x.questions} ${esc(x.name)}`).join(", ")}<span>${t.questions} questions, ${t.minutes} minutes</span></p>
+        <button class="btn${main ? "" : " line"}" data-a="${here ? "resume" : "start"}" data-test="${esc(t.id)}" aria-label="${here ? "Continue" : "Start"} ${esc(name)}">${here ? "Continue" : "Start"}</button></li>`;
+    };
+    app.innerHTML = `<div class="page home">${head("")}<main class="panel hero"><div class="lattice" aria-hidden="true"></div>
+      <h1>Reach 1200,<br>petal by petal</h1>
+      <p class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</p>
+      <div class="rows"><p class="x-error" role="alert"></p><ul>
+        ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
+        <p class="note">No sign-up. Your results stay on the <a href="#/progress">Progress</a> page of this browser.</p></div>
       </main>${foot()}</div>`;
     top();
   }
@@ -122,7 +117,7 @@
       else sorry(main, e);
       return;
     }
-    if (store.get(CURRENT) === id) store.drop(CURRENT);
+    if (store.get(CURRENT) === id) { store.drop(CURRENT); store.drop(CURRENT_TEST); }
     if (mine !== turn) return;
     const areas = new Map();
     r.items.forEach((q) => { const a = areas.get(q.area) || { section: q.section, right: 0, of: 0 }; a.of += 1; a.right += q.correct ? 1 : 0; areas.set(q.area, a); });
@@ -151,8 +146,9 @@
   // -- moving about ----------------------------------------------------------------------------------------------------
 
   /** Puts a test on the screen and in the address, so that a refresh comes back to it and Back leaves it. */
-  function open(state) {
+  function open(state, test) {
     store.set(CURRENT, state.id);
+    if (test) store.set(CURRENT_TEST, test);
     if (location.hash !== "#/test") history.pushState(null, "", "#/test");
     show(state);
   }
@@ -165,6 +161,7 @@
     } catch (e) {
       if (e.status !== 404) throw e;
       store.drop(CURRENT);
+      store.drop(CURRENT_TEST);
       go("#/");
     }
   }
@@ -188,7 +185,7 @@
     const error = app.querySelector(".x-error");
     b.disabled = true;
     try {
-      if (b.dataset.a === "start") open(await api.start(b.dataset.test));
+      if (b.dataset.a === "start") open(await api.start(b.dataset.test), b.dataset.test);
       if (b.dataset.a === "resume") await resume();
     } catch (err) {
       b.disabled = false;

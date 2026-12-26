@@ -20,14 +20,14 @@
   /** Where a turn can stop: the top of each panel, steps inside a panel taller than the window, and the page's end. */
   function stops() {
     const vh = innerHeight, limit = lenis.limit, raw = [0]; // 0: the belt of stars above the first panel
-    document.querySelectorAll(".panel").forEach((p) => {
+    document.querySelectorAll(".panel, .panel ~ .foot").forEach((p) => {
       const top = p.getBoundingClientRect().top + scrollY, extra = p.offsetHeight - vh;
-      raw.push(top);
+      if (top > vh * 0.3) raw.push(top); // the first panel is seen from the top of the page, header and all
       if (extra > SLACK) for (let i = 1; i <= Math.ceil(extra / (vh * 0.85)); i++) raw.push(top + Math.min(i * vh * 0.85, extra));
     });
     raw.push(limit);
     return raw.map((y) => Math.max(0, Math.min(limit, Math.round(y)))).sort((a, b) => a - b)
-      .filter((y, i, all) => !i || y - all[i - 1] > SLACK || y === limit);
+      .filter((y, i, all) => y === limit || (limit - y > SLACK && (!i || y - all[i - 1] > SLACK)));
   }
   function glide(y, duration) {
     const done = () => { turning = false; clearTimeout(timer); };

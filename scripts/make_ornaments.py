@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Draws the site's ornament into public/img/. Everything comes from the geometry below, in the manner of Uzbek suzani
-embroidery, Rishtan plates and tile work; nothing is traced from anyone's artwork. To change a picture, change this file
+embroidery and tile work; nothing is traced from anyone's artwork. To change a picture, change this file
 and run it again. The caravan (caravan*.webp) is not from here: the owner made it with Google Flow, and its sky is cut out.
 """
 
@@ -218,22 +218,6 @@ def suzani():
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{style}<defs>{THREAD}</defs>{body}</svg>'
 
 
-def plate():
-    """A glazed plate: rings of peacock-feather eyes round a rosette."""
-    G, D = "#1f6d4e", "#123f33"
-    out = [f'<circle r="498" fill="{D}"/><circle r="488" fill="{CLOTH}"/><circle r="478" fill="{G}"/>']
-    out.append(ring(petal(470, 40, 372), 24, CLOTH) + ring(petal(456, 25, 384), 24, SAFFRON) + ring(petal(440, 14, 392), 24, MADDER))
-    out.append(f'<circle r="374" fill="{CLOTH}"/>')
-    for r, count, shift in ((362, 22, 0), (306, 22, 180 / 22), (250, 16, 0), (200, 16, 180 / 16)):
-        w = r * math.tan(math.pi / count) * 1.32
-        r0 = r - w * 2.5
-        out.append(ring(petal(r, w, r0), count, G, shift, f' stroke="{SAFFRON}" stroke-width="3"') + ring(petal(r - w * .4, w * .62, r0 + w * .5), count, "url(#t)", shift)
-                   + ring(petal(r - w * .38, w * .5, r - w * 1.35), count, MADDER, shift) + ring(petal(r - w * .55, w * .25, r - w * 1.15), count, SAFFRON, shift))
-    out.append(f'<circle r="150" fill="{CLOTH}" stroke="{D}" stroke-width="4"/>' + rosette(140, MADDER, LAPIS, SAFFRON, 10))
-    out.append('<path d="M-330 -330A467 467 0 0 1 60 -463" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="13" stroke-linecap="round"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-500 -500 1000 1000"><defs>{THREAD}</defs>{"".join(out)}</svg>'
-
-
 def band():
     """A strip that repeats sideways: tulips on a wave."""
     W = 240
@@ -353,12 +337,6 @@ def girih_row(W=56.0, H=44.0):
     return W, H, f'<path fill="FILL" fill-rule="evenodd" d="{star}{hole}"/><g fill="FILL">{dot}{loz}</g>'
 
 
-def key_row(W=48.0, H=30.0, sw=3.4):
-    """A key meander (a stepped line that runs on and on)."""
-    d = f"M-4,{H - 4} H4 V4 H{W - 4} V{H - 12} H14 V12 H{W - 14} V{H - 4} H{W + 4}"
-    return W, H, f'<path d="{d}" fill="none" stroke="FILL" stroke-width="{sw}" stroke-linejoin="miter" stroke-linecap="butt"/>'
-
-
 def arches_row(W=36.0, H=16.0):
     """A row of pointed (ogee) arches along the top, solid below: the silhouette of a gate or a wall top."""
     d = (f"M0,{H} L0,{H - 3} C0,{H - 7.8} 9,{H - 8.6} 12.2,{H - 12} C14.6,{H - 14.5} 16.6,{H - 15.4} {W / 2},{H - 16} "
@@ -390,12 +368,12 @@ def medallion():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, draw in (("suzani", suzani), ("plate", plate), ("band", band), ("medallion", medallion)):
+    for name, draw in (("suzani", suzani), ("band", band), ("medallion", medallion)):
         svg = draw()
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as fh:
             fh.write(svg)
         print(f"{name}.svg: {len(svg) // 1024} KB")
-    for name, draw in (("girih", girih_row), ("islimi", islimi), ("key", key_row), ("arches", arches_row), ("lattice", lattice)):
+    for name, draw in (("girih", girih_row), ("islimi", islimi), ("arches", arches_row), ("lattice", lattice)):
         w, h, body = draw()
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as fh:
             fh.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {f(w)} {f(h)}" width="{f(w)}" height="{f(h)}">{body.replace("FILL", "#000")}</svg>')

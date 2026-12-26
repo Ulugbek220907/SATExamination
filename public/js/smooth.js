@@ -20,6 +20,7 @@
   /** Where a turn can stop: the top of each panel, steps inside a panel taller than the window, and the page's end. */
   function stops() {
     const vh = innerHeight, limit = lenis.limit, raw = [0]; // 0: the belt of stars above the first panel
+    if (limit < vh * 1.2) return [0, limit]; // two screens: one turn down, one turn up, no small steps between
     document.querySelectorAll(".panel, .panel ~ .foot").forEach((p) => {
       const top = p.getBoundingClientRect().top + scrollY, extra = p.offsetHeight - vh;
       if (top > vh * 0.3) raw.push(top); // the first panel is seen from the top of the page, header and all

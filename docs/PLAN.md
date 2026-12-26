@@ -41,7 +41,7 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [x] Server Supabase bilan ishlaydi: savollar ham, natijalar ham o'sha yerda. Mahalliy Postgres'da sinalgan
 - [x] Egasi Supabase'da tayyor SQL faylni ishga tushirdi, Render'ga kalitlarni kiritdi (26.12.2026, jonli saytda tekshirildi)
 - [x] Bosh sahifaning chap tomonida egasi Google Flow'da tayyorlagan anor shoxi
-- [ ] Shoxning yengil harakatlanadigan videosi (egasi Google Flow'da tayyorlaydi)
+- [x] Shoxning yengil harakatlanadigan videosi (egasi Google Flow'da tayyorlagan)
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [ ] Kirish: email kodi va Google (xat yuborish xizmati kerak). Hozircha natijalar brauzerga berilgan tasodifiy raqam bo'yicha saqlanadi. Birinchi test ro'yxatdan o'tmasdan ochiladi
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv

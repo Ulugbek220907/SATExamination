@@ -72,7 +72,8 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .hero .lead { max-width: 25ch; }
 /* The owner's pomegranate branch, from a bud to an open flower. It grows from behind the footer's edge. */
 .hero { --below: clamp(72px, 12vh, 130px); }
-.branch { pointer-events: none; width: min(78%, 340px); aspect-ratio: 740 / 1240; justify-self: center; margin-bottom: calc(-1 * var(--below) - 26px); background: url("../img/pomegranate.webp") left bottom / contain no-repeat; }
+.branch { mix-blend-mode: multiply; pointer-events: none; width: min(78%, 340px); aspect-ratio: 740 / 1240; justify-self: center; margin-bottom: calc(-1 * var(--below) - 26px); background: url("../img/pomegranate.webp") left bottom / contain no-repeat; }
+.branch video { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left bottom; } /* its white paper takes the page's colour */
 .rows ul { list-style: none; border-top: 1px solid var(--rule); }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; padding: 24px 0; border-bottom: 1px solid var(--rule); }
 .rows h2 { font-size: clamp(2rem, 1.2rem + 3vw, 3.9rem); line-height: 1.05; }

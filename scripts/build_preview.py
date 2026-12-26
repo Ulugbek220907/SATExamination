@@ -79,6 +79,10 @@ def main():
     css = re.sub(r'url\("\.\./fonts/([^"]+)"\)', font, read("public", "css", "site.css")) + read("public", "css", "exam.css")
     css = re.sub(r'url\("\.\./img/([^"]+)"\)', image, css)
     scripts = [read("public", "js", "vendor", "lenis.min.js"), read("public", "js", "smooth.js"), API, read("public", "js", "exam.js"), read("public", "js", "app.js")]
+    with open(os.path.join(ROOT, "public", "img", "pomegranate.mp4"), "rb") as f:
+        film = f"data:video/mp4;base64,{base64.b64encode(f.read()).decode()}"
+    assert "img/pomegranate.mp4" in scripts[-1]
+    scripts[-1] = scripts[-1].replace("img/pomegranate.mp4", film)
     page = read("public", "index.html")
     page = re.sub(r'<link rel="stylesheet"[^>]*>\n', "", page)
     page = re.sub(r'<script src=[^>]*></script>\n', "", page)

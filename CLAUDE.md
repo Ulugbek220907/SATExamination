@@ -43,6 +43,7 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - Everything on the site is in English, explanations too. Nothing extra on the pages.
 - Design close to TestDay's, own name. On 26 Dec 2026 the owner asked for national patterns, richer than TestDay's: lapis, suzani cloth, madder
   red, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none.
+- The blue is one light lapis, `--lapis` (#2c68c8), at the owner's wish (28 Dec 2026, "make all of it lighter"); text on it is white or cloth.
 - The footer on every page: the big name on the horizon and the owner's caravan picture (made with Google Flow, sky cut out,
   `public/img/caravan*.webp`) passing in front of it. The owner did not want the other generated pictures. TestDay's bands (stars, vine,
   arches) are used on all pages at the owner's wish.

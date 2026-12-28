@@ -8,7 +8,7 @@
 @font-face { font-family: "Schibsted Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"); size-adjust: 105.2%; ascent-override: 92.8%; descent-override: 24.5%; line-gap-override: 0%; }
 :root {
   --ground: #f5efe1; --field: #e8dfc9; --paper: #fdfaf2; --ink: #0c1d57; --ink-2: #2a3866; --muted: #505b7e; --rule: #d9cfb6; --edge: #7a82a0;
-  --lapis: #14328f; --cloth: #f5efe1; --madder: #c4272d; --saffron: #efb431; --belt: 22px; --belt-blue: #2f6fd0; --arch: clamp(12px, .5rem + 1.1vw, 22px);
+  --lapis: #2c68c8; --cloth: #f5efe1; --madder: #c4272d; --saffron: #efb431; --belt: 22px; --arch: clamp(12px, .5rem + 1.1vw, 22px);
   --hue: #c4272d; --ok: #1a6b3a; --ok-soft: #dceadb; --bad: #ad2227; --bad-soft: #f6dcd6;
   --font: "Schibsted Grotesk", "Schibsted Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --display: "El Messiri", Georgia, "Times New Roman", serif;
@@ -51,7 +51,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .belt::before, .vine, .foot::before, .title h1::after, .lattice, .title::before {
   content: ""; display: block; background: var(--saffron); -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: auto 100%; mask-size: auto 100%;
 }
-.belt { height: var(--belt); background: var(--belt-blue); position: relative; z-index: 2; flex: none; }
+.belt { height: var(--belt); background: var(--lapis); position: relative; z-index: 2; flex: none; }
 .belt::before { height: 100%; -webkit-mask-size: auto 16px; mask-size: auto 16px; -webkit-mask-image: url("../img/girih.svg"); mask-image: url("../img/girih.svg"); }
 .title h1::after { --d: 22px; width: calc(var(--d) * 4.7); height: var(--d); margin-top: 20px; -webkit-mask-position: calc(var(--d) * -.19) center; mask-position: calc(var(--d) * -.19) center; -webkit-mask-image: url("../img/girih.svg"); mask-image: url("../img/girih.svg"); }
 .vine { height: clamp(48px, 2.25rem + 3.2vw, 84px); -webkit-mask-image: url("../img/islimi.svg"); mask-image: url("../img/islimi.svg"); }
@@ -92,7 +92,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .x-error:not(:empty) { margin-top: 12px; }
 
 /* The footer: arches along its top edge, a vine, the links, then the name with the caravan in front of it. */
-.foot { position: relative; margin-top: auto; background: var(--lapis); color: #ccd6f2; }
+.foot { position: relative; margin-top: auto; background: var(--lapis); color: #fff; }
 .foot::before { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: -1px; height: var(--arch); background: var(--lapis); z-index: 1; -webkit-mask-position: center bottom; mask-position: center bottom; -webkit-mask-image: url("../img/arches.svg"); mask-image: url("../img/arches.svg"); }
 .foot .vine { position: relative; top: clamp(34px, 4vw, 60px); }
 .foot-in { display: grid; gap: 20px; padding: clamp(64px, min(8vw, 11vh), 130px) var(--gutter) 0; }
@@ -100,7 +100,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .foot nav { display: flex; flex-wrap: wrap; gap: 0 clamp(22px, 2.4vw, 40px); margin-top: -8px; }
 .foot nav a { min-height: 44px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .foot nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
-.foot-note { max-width: 52ch; font-size: .9rem; color: #aebce6; }
+.foot-note { max-width: 52ch; font-size: .9rem; color: #fff; }
 .scene { position: relative; overflow: hidden; margin-top: clamp(28px, min(5vw, 5vh), 80px); }
 .word { font: 700 21vw/.74 var(--display); letter-spacing: -0.03em; padding-top: .13em; text-align: center; white-space: nowrap; color: var(--cloth); }
 .caravan { position: relative; aspect-ratio: 2000 / 477; margin-top: -7.6vw; background: url("../img/caravan.webp") center bottom / 100% auto no-repeat; }

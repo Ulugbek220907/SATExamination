@@ -39,7 +39,7 @@ API = """
   });
   window.examApi = {
     config: async () => D.config,
-    history: async () => ({ items: Object.keys(all).reverse().map((id) => ({ id, title: D.config.tests[0].title, created: all[id].at, finished: all[id].end || null,
+    history: async () => ({ items: Object.keys(all).reverse().map((id) => ({ id, test: D.config.tests[0].id, title: D.config.tests[0].title, created: all[id].at, finished: all[id].end || null,
       right: all[id].end ? marked(id).filter((q) => q.correct).length : null, total: D.review.items.length })) }),
     start: async () => { const id = "p" + Date.now(); all[id] = { module: 0, begun: 0, answers: {}, at: Date.now() / 1000 }; save(); return state(id); },
     state: async (id) => state(id),

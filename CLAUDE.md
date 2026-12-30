@@ -4,12 +4,13 @@ A practice site for the digital SAT for students in Uzbekistan, by the owner of 
 practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat, updated on 26 Dec 2026. The exam's skills, shares and
+Written on 24 Dec 2026 in the TestDay chat, updated on 30 Dec 2026. The exam's skills, shares and
 our question plan are in [docs/SPEC.md](docs/SPEC.md).
 
 ## Where things are
 | What | Where |
 |---|---|
+| Sign-in with Google: checking the token; accounts are in `users`, results belong to the account | `exam/signin.py`, `exam/store.py` |
 | Server and API; a module's questions leave it only after Begin, answers only after the last module | `server.py` |
 | Test files: format, checks, what the browser may see | `exam/content.py` |
 | Marking of typed answers by value | `exam/marking.py` |
@@ -17,7 +18,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Attempts: Supabase when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set (tests come from there too), SQLite otherwise | `exam/store.py`, `supabase/schema.sql` |
 | One SQL file with the tables and all tests, for the owner to paste into Supabase; a rehearsal on a real local Postgres | `scripts/make_setup_sql.py`, `scripts/rehearse_supabase.sh` |
 | Ornament (suzani, medallion, bands), drawn by code | `scripts/make_ornaments.py`, `public/img/` |
-| Exam screen; home, tests, progress, about and results (`#/...` addresses); scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
+| Exam screen; home, tests, results and the sign-in window (`#/...` addresses); scrolling | `public/js/exam.js`, `app.js`, `smooth.js` |
 | All tests; content check; one-file page for the owner to try | `scripts/test_app.py`, `validate_content.py`, `build_preview.py` |
 
 Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python scripts/test_app.py`.
@@ -30,7 +31,10 @@ The service sleeps after 15 idle minutes. Without Supabase it then forgets all a
 The owner's new Supabase project is in another Google account, so the Supabase tools here do not see it. They show only "CIFS": never touch
 that one. The owner runs the SQL file and types the keys into Render.
 
-There is no sign-in yet. A random number in an HttpOnly cookie (`visitor`) ties a browser to its attempts; About says so to students.
+Sign-in is with Google only, at the owner's wish (30 Dec 2026). `GOOGLE_CLIENT_ID` in Render switches it on, and then every test needs an account;
+the `users` table must be in Supabase first (`supabase/schema.sql`). Without the variable there is no sign-in, and a random number in an HttpOnly
+cookie (`visitor`) ties a browser to its attempts; the first sign-in moves those to the account. The signed cookie's key comes from
+`SUPABASE_SECRET_KEY`, so changing that key signs everyone out. Still to do before launch: Privacy and Terms pages, and deleting an account on request.
 
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
@@ -44,6 +48,8 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - Design close to TestDay's, own name. On 26 Dec 2026 the owner asked for national patterns, richer than TestDay's: lapis, suzani cloth, madder
   red, headings in El Messiri. Drawn by our own code, never copied from the pictures the owner sends. The exam screen has none.
 - The blue is one light lapis, `--lapis` (#2c68c8), at the owner's wish (28 Dec 2026, "make all of it lighter"); text on it is white or cloth.
+- The About and Progress pages were removed (30 Dec 2026). A test's last result stands beside it on the home and Tests pages. `suzani.svg` is not
+  used by any page now.
 - The footer on every page: the big name on the horizon and the owner's caravan picture (made with Google Flow, sky cut out,
   `public/img/caravan*.webp`) passing in front of it. The owner did not want the other generated pictures. TestDay's bands (stars, vine,
   arches) are used on all pages at the owner's wish.

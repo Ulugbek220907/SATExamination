@@ -16,15 +16,16 @@ import urllib.parse
 import uuid
 
 log = logging.getLogger("exam.store")
-HISTORY = 50  # attempts on the Progress page
+HISTORY = 50  # attempts looked at for a student's last results
 
 
 class StoreError(Exception):
     """The database did not answer, or refused."""
 
 
-def _attempt(attempt_id, test_id):
-    return {"id": attempt_id, "test_id": test_id, "module": 0, "answers": {}, "module_started": None, "finished": None}
+def _attempt(attempt_id, test_id, visitor):
+    """`visitor` is whose attempt it is: an account, or a browser's random number where there is no sign-in."""
+    return {"id": attempt_id, "test_id": test_id, "visitor": visitor, "module": 0, "answers": {}, "module_started": None, "finished": None}
 
 
 class SqliteStore:
@@ -37,14 +38,32 @@ class SqliteStore:
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute("create table if not exists attempts (id text primary key, test_id text not null, module integer not null,"
                          " answers text not null, module_started real, created real not null, finished real)")
+        self._db.execute("create table if not exists users (id text primary key, google_sub text not null unique, email text not null,"
+                         " name text not null, created real not null, last_seen real not null)")
         have = {row[1] for row in self._db.execute("pragma table_info(attempts)")}
         for name, kind in self.COLUMNS.items():
             if name not in have:
                 self._db.execute(f"alter table attempts add column {name} {kind}")
         self._db.commit()
 
+    def user(self, sub, email, name):
+        """The account of a Google user, made at the first sign-in."""
+        now = time.time()
+        with self._lock:
+            self._db.execute("insert into users (id, google_sub, email, name, created, last_seen) values (?,?,?,?,?,?) on conflict (google_sub)"
+                             " do update set email=excluded.email, name=excluded.name, last_seen=excluded.last_seen", (str(uuid.uuid4()), sub, email, name, now, now))
+            self._db.commit()
+            row = self._db.execute("select id, email, name from users where google_sub=?", (sub,)).fetchone()
+        return dict(zip(("id", "email", "name"), row))
+
+    def adopt(self, browser, user_id):
+        """Gives an account the tests this browser did before anyone signed in."""
+        with self._lock:
+            self._db.execute("update attempts set visitor=? where visitor=?", (user_id, browser))
+            self._db.commit()
+
     def create(self, test_id, visitor=None):
-        attempt = _attempt(str(uuid.uuid4()), test_id)
+        attempt = _attempt(str(uuid.uuid4()), test_id, visitor)
         with self._lock:
             self._db.execute("insert into attempts (id, test_id, visitor, module, answers, created) values (?,?,?,0,'{}',?)",
                              (attempt["id"], test_id, visitor, time.time()))
@@ -53,11 +72,12 @@ class SqliteStore:
 
     def get(self, attempt_id):
         with self._lock:
-            row = self._db.execute("select id, test_id, module, answers, module_started, finished from attempts where id=?",
+            row = self._db.execute("select id, test_id, module, answers, module_started, finished, visitor from attempts where id=?",
                                    (attempt_id,)).fetchone()
         if not row:
             return None
-        return {"id": row[0], "test_id": row[1], "module": row[2], "answers": json.loads(row[3]), "module_started": row[4], "finished": row[5]}
+        return {"id": row[0], "test_id": row[1], "module": row[2], "answers": json.loads(row[3]), "module_started": row[4],
+                "finished": row[5], "visitor": row[6]}
 
     def history(self, visitor):
         with self._lock:
@@ -100,7 +120,7 @@ def _seconds(text):
 class SupabaseStore:
     """The same over Supabase's REST API. The key is the project's secret key; it stays on the server."""
 
-    COLUMNS = "id,test_id,module,answers,module_started,finished"
+    COLUMNS = "id,test_id,visitor,module,answers,module_started,finished"
 
     def __init__(self, url, key, timeout=12):
         self.url = urllib.parse.urlsplit(url.rstrip("/"))
@@ -154,8 +174,16 @@ class SupabaseStore:
     def tests(self):
         return [row["body"] for row in self._call("GET", "tests", {"select": "body", "published": "is.true", "order": "id"})]
 
+    def user(self, sub, email, name):
+        return self._call("POST", "users", {"on_conflict": "google_sub", "select": "id,email,name"},
+                          {"google_sub": sub, "email": email, "name": name, "last_seen": _iso(time.time())},
+                          "return=representation,resolution=merge-duplicates")[0]
+
+    def adopt(self, browser, user_id):
+        self._call("PATCH", "attempts", {"visitor": f"eq.{browser}"}, {"visitor": user_id}, "return=minimal")
+
     def create(self, test_id, visitor=None):
-        attempt = _attempt(str(uuid.uuid4()), test_id)
+        attempt = _attempt(str(uuid.uuid4()), test_id, visitor)
         self._call("POST", "attempts", {}, {"id": attempt["id"], "test_id": test_id, "visitor": visitor, "created": _iso(time.time())},
                    "return=minimal,resolution=ignore-duplicates")
         return attempt

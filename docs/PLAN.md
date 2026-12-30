@@ -37,13 +37,15 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [ ] 1200 gacha nima yetishmayotgani
 
 ## 4. Saytga chiqarish
-- [x] Sahifalar: bosh sahifa, Tests, Progress, About; TestDay tuzilishidagi bosh sahifa, naqshlar, pastda karvon va katta nom
+- [x] Sahifalar: bosh sahifa, Tests, natijalar (About va Progress 30.12.2026 da egasining xohishi bilan olib tashlandi); TestDay tuzilishidagi bosh sahifa, naqshlar, pastda karvon va katta nom
 - [x] Server Supabase bilan ishlaydi: savollar ham, natijalar ham o'sha yerda. Mahalliy Postgres'da sinalgan
 - [x] Egasi Supabase'da tayyor SQL faylni ishga tushirdi, Render'ga kalitlarni kiritdi (26.12.2026, jonli saytda tekshirildi)
 - [x] Bosh sahifaning chap tomonida egasi Google Flow'da tayyorlagan anor shoxi
 - [x] Shoxning yengil harakatlanadigan videosi (egasi Google Flow'da tayyorlagan)
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
-- [ ] Kirish: email kodi va Google (xat yuborish xizmati kerak). Hozircha natijalar brauzerga berilgan tasodifiy raqam bo'yicha saqlanadi. Birinchi test ro'yxatdan o'tmasdan ochiladi
+- [x] Google (Gmail) bilan kirish: kod tayyor va sinalgan. Yoqilgach har bir test uchun kirish kerak, natijalar hisobda saqlanadi
+- [ ] Kirishni yoqish (egasi): Supabase'da `users` jadvalini yaratish, Google Cloud'da Client ID olish, uni Render'ga `GOOGLE_CLIENT_ID` qilib qo'yish
+- [ ] Keyinroq, kerak bo'lsa: email kodi bilan kirish (xat yuborish xizmati kerak)
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv
 - [ ] Qancha odam boshladi va oxirigacha ishladi: shuni o'lchash
 

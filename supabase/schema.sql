@@ -11,7 +11,7 @@ create table if not exists public.tests (
 create table if not exists public.attempts (
   id uuid primary key default gen_random_uuid(),
   test_id text not null references public.tests (id),
-  visitor uuid,                              -- a random number kept in the student's browser; no name, no email
+  visitor uuid,                              -- whose it is: users.id, or a browser's random number from before sign-in
   module smallint not null default 0,        -- the module that is open now
   answers jsonb not null default '{}'::jsonb,
   module_started timestamptz,                -- empty until the student presses Begin
@@ -23,8 +23,18 @@ create table if not exists public.attempts (
 create index if not exists attempts_visitor on public.attempts (visitor, created desc);
 create index if not exists attempts_test_created on public.attempts (test_id, created desc);
 
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  google_sub text not null unique,           -- Google's own number for the account; it never changes
+  email text not null,
+  name text not null,
+  created timestamptz not null default now(),
+  last_seen timestamptz not null default now()
+);
+
+alter table public.users enable row level security;
 alter table public.tests enable row level security;
 alter table public.attempts enable row level security;
-revoke all on public.tests, public.attempts from anon, authenticated;
+revoke all on public.users, public.tests, public.attempts from anon, authenticated;
 -- New Supabase projects no longer open new tables to the API by themselves.
-grant select, insert, update on public.tests, public.attempts to service_role;
+grant select, insert, update on public.users, public.tests, public.attempts to service_role;

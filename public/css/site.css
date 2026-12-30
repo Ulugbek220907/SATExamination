@@ -90,6 +90,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 @media (max-width: 400px) { .page .brand { font-size: 1.25rem; } .page .top { column-gap: 12px; } .page .top nav { gap: 13px; } }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 28px; color: var(--muted); }
 .x-error:not(:empty) { margin-top: 12px; }
+.ask .act { margin-top: 6px; }
 
 /* The footer: arches along its top edge, a vine, the links, then the name with the caravan in front of it. */
 .foot { position: relative; margin-top: auto; background: var(--lapis); color: #fff; }
@@ -111,7 +112,7 @@ math { font-size: 1.12em; font-family: "STIX Two Math", "Cambria Math", "Latin M
 .inner .top { position: relative; z-index: 1; background: var(--lapis); color: var(--cloth); }
 .title { position: relative; overflow: hidden; background: var(--lapis); color: var(--cloth); padding: clamp(28px, 5vw, 72px) var(--gutter) clamp(36px, 5vw, 72px); }
 .title h1 { position: relative; font-size: clamp(2.7rem, 1.6rem + 5vw, 6.4rem); line-height: 1; max-width: 62vw; }
-.title .moon { position: absolute; width: clamp(230px, 38vw, 620px); right: -6vw; top: 50%; transform: translateY(-50%); }
+.title .moon { position: absolute; width: min(38vw, 620px); right: -6vw; top: 50%; transform: translateY(-50%); }
 .body { padding-block: 56px 110px; }
 .body::after { content: ""; display: block; clear: both; }
 .inner .body > .lead { max-width: 46ch; }

@@ -180,6 +180,29 @@
     }
   }
 
+  /** Only one test is open at a time, so one that has begun is not left behind without asking. True: the student has to choose. */
+  async function stopForOpen(test) {
+    const id = store.get(CURRENT);
+    if (!id) return false;
+    let state;
+    try {
+      state = await api.state(id);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+      return false;
+    }
+    if (state.finished || (!state.started && !state.module.index)) return false; // over, or not begun: nothing to lose
+    const name = (key) => { const t = config.tests.find((x) => x.id === key); return t && esc(t.title.split(/[,:]/)[0]); };
+    const old = name(store.get(CURRENT_TEST)) || "your test", next = name(test), again = old === next;
+    app.querySelectorAll(".ask").forEach((x) => x.remove());
+    app.insertAdjacentHTML("beforeend", `<dialog class="x-dialog ask" aria-labelledby="ask"><div class="x-dialog-in">
+      <div class="x-dialog-top"><h2 id="ask">You have a test open</h2><button class="x-tool" data-a="close">Close</button></div>
+      <p>${again ? `If you start ${next} again, you cannot go back to the one you began.` : `If you start ${next} now, you cannot go back to ${old}.`}</p>
+      <p class="act"><button class="btn" data-a="resume">Continue ${old}</button><button class="btn line" data-a="start-new" data-test="${esc(test)}">Start ${next}${again ? " again" : ""}</button></p></div></dialog>`);
+    app.querySelector(".ask").showModal();
+    return true;
+  }
+
   function route() {
     const [, name, id] = location.hash.split("/");
     if (name === "test") return resume().catch((e) => sorry(page("", "", ""), e));
@@ -196,11 +219,16 @@
     const b = e.target.closest("[data-a]");
     if (!b) return;
     if (b.dataset.a === "again") return route();
+    const ask = b.closest(".ask");
+    if (ask) ask.close();
+    if (b.dataset.a === "close") return;
     const error = app.querySelector(".x-error");
     b.disabled = true;
     try {
-      if (b.dataset.a === "start") open(await api.start(b.dataset.test), b.dataset.test);
+      if (b.dataset.a === "start" && !(await stopForOpen(b.dataset.test))) open(await api.start(b.dataset.test), b.dataset.test);
+      if (b.dataset.a === "start-new") open(await api.start(b.dataset.test), b.dataset.test);
       if (b.dataset.a === "resume") await resume();
+      b.disabled = false; // still on the page if the question above was asked
     } catch (err) {
       b.disabled = false;
       if (error) error.textContent = err.message;

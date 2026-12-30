@@ -9,6 +9,8 @@ body.in-exam { background: #fff; --ink: #0f1a30; --ink-2: #2d3950; --muted: #4a5
 .x-tools { justify-self: end; }
 .x-tool { min-height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 6px; font-size: .95rem; font-weight: 550; }
 .x-tool[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* relative: hidden radios and screen-reader text stay inside what scrolls. Without it the page grows and jumps when an option is tapped. */
+.x-main, .x-text, .x-q { position: relative; }
 .x-main { outline: none; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: 1.0625rem; line-height: 1.6; }
 .x-text { display: grid; gap: 16px; align-content: start; }
 .x-text svg, .r-text svg { max-width: 330px; width: 100%; }

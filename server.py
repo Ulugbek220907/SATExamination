@@ -3,8 +3,10 @@
 Practice test server (Tornado). Serves public/ and a small JSON API:
 
   GET  /api/health                         for the host
-  GET  /api/config                         site name and the tests on offer
-  GET  /api/attempts                       this browser's tests, for the Progress page
+  GET  /api/config                         site name, the tests on offer, and who is signed in
+  POST /api/signin {credential}            sign in with what Google's button gave the page
+  POST /api/signout
+  GET  /api/attempts                       this student's tests and their results
   POST /api/attempts {test}                start a test; no question is sent yet
   GET  /api/attempts/<id>                  where the student is: the open module, or finished
   POST /api/attempts/<id>/modules/<n>/begin  start the clock of module n and get its questions, without answers
@@ -12,7 +14,7 @@ Practice test server (Tornado). Serves public/ and a small JSON API:
   GET  /api/attempts/<id>/results          answers and explanations, only after the last module
 
 The server decides the order: a module that was handed in cannot be opened or changed again, and no correct answer leaves
-the server before the end.
+the server before the end. With GOOGLE_CLIENT_ID set, a test needs an account; without it, a browser's random number is enough.
 """
 
 import asyncio
@@ -27,7 +29,7 @@ import uuid
 
 import tornado.web
 
-from exam import content, store
+from exam import content, signin, store
 
 mimetypes.add_type("font/woff2", ".woff2")
 log = logging.getLogger("exam")
@@ -37,17 +39,26 @@ UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 MAX_BODY = 64 * 1024
 STARTS_PER_HOUR = int(os.environ.get("STARTS_PER_HOUR", 60))
 REFRESH = 300  # seconds between looks at the tests in the database
-VISITOR, YEAR = "visitor", 365  # the cookie that ties a browser to its attempts, and its days
+VISITOR, SESSION, YEAR = "visitor", "session", 365  # cookies: a browser's random number, who is signed in, and their days
+SIGN_INS_PER_HOUR = 300  # from one address: a whole school may share it
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
-HEADERS = {
-    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()", "Cross-Origin-Opener-Policy": "same-origin",
-    "Cross-Origin-Resource-Policy": "same-origin", "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                               "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-}
-if os.environ.get("NOINDEX") == "1":
-    HEADERS["X-Robots-Tag"] = "noindex, nofollow"
+GSI = "https://accounts.google.com/gsi/"  # what Google's button loads from
+
+
+def headers(google):
+    """What every answer carries. The page may load only its own files, and Google's button when there is sign-in."""
+    script, style, talk, frame = (GSI + "client", GSI + "style", GSI, f"frame-src {GSI}; ") if google else ("", "", "", "")
+    found = {
+        "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups" if google else "same-origin",  # Google's window answers the page
+        "Cross-Origin-Resource-Policy": "same-origin", "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Content-Security-Policy": f"default-src 'self'; script-src 'self' {script}; style-src 'self' 'unsafe-inline' {style}; img-src 'self' data:; "
+                                   f"font-src 'self'; connect-src 'self' {talk}; {frame}frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    }
+    if os.environ.get("NOINDEX") == "1":
+        found["X-Robots-Tag"] = "noindex, nofollow"
+    return found
 
 
 class Limiter:
@@ -71,7 +82,7 @@ class Limiter:
 
 class Api(tornado.web.RequestHandler):
     def set_default_headers(self):
-        for k, v in HEADERS.items():
+        for k, v in self.settings["headers"].items():
             self.set_header(k, v)
         self.set_header("Cache-Control", "no-store")
 
@@ -116,9 +127,26 @@ class Api(tornado.web.RequestHandler):
         value = self.get_cookie(VISITOR, "")
         return value if re.fullmatch(UUID, value) else None
 
+    def user(self):
+        """Who is signed in, {id, name, email}, or None. The cookie is signed, so it cannot be made up or changed."""
+        raw = self.get_signed_cookie(SESSION, max_age_days=YEAR) if self.settings["google"] else None
+        return json.loads(raw) if raw else None
+
+    def who(self):
+        """Whose tests these are. An account's number is known only to the server and its owner's own cookie."""
+        user = self.user()
+        return user["id"] if user else self.browser()
+
+    def keep(self, name, value, sign=False):
+        (self.set_signed_cookie if sign else self.set_cookie)(name, value, expires_days=YEAR, httponly=True, samesite="Lax", secure=TRUST_PROXY)
+
     async def attempt(self, attempt_id):
         found = await self.ask("get", attempt_id)
         if not found or found["test_id"] not in self.tests:
+            raise tornado.web.HTTPError(404, "This attempt was not found.")
+        if found["visitor"] and found["visitor"] != self.who():
+            if self.settings["google"] and not self.user():
+                raise tornado.web.HTTPError(401, "Sign in to open this test.")
             raise tornado.web.HTTPError(404, "This attempt was not found.")
         return found, self.tests[found["test_id"]]
 
@@ -146,24 +174,58 @@ class Health(Api):
 
 class Config(Api):
     def get(self):
-        self.finish({"name": SITE_NAME, "tests": [content.summary(t) for t in self.tests.values()]})
+        user, google = self.user(), self.settings["google"]
+        self.finish({"name": SITE_NAME, "tests": [content.summary(t) for t in self.tests.values()], "google": google.client if google else None,
+                     "user": {"name": user["name"], "email": user["email"]} if user else None})
+
+
+class SignIn(Api):
+    async def post(self):
+        google = self.settings["google"]
+        if not google:
+            raise tornado.web.HTTPError(404, "There is no sign-in on this site.")
+        if not self.settings["sign_ins"].allow(self.visitor()):
+            raise tornado.web.HTTPError(429, "Too many sign-ins from here. Please try again in an hour.")
+        credential = self.body().get("credential")
+        try:
+            person = await asyncio.get_running_loop().run_in_executor(None, google.verify, credential)
+        except signin.SignInError as e:
+            self.set_status(e.status)
+            return self.finish({"error": str(e)})
+        user = await self.ask("user", person["sub"], person["email"], person["name"])
+        browser = self.browser()
+        if browser:
+            await self.ask("adopt", browser, user["id"])
+            self.clear_cookie(VISITOR)
+        self.keep(SESSION, json.dumps(user), sign=True)
+        self.finish({"user": {"name": user["name"], "email": user["email"]}})
+
+
+class SignOut(Api):
+    def post(self):
+        self.clear_cookie(SESSION)
+        self.finish({"user": None})
 
 
 class Attempts(Api):
     async def get(self):
-        browser = self.browser()
-        rows = await self.ask("history", browser) if browser else []
+        who = self.who()
+        rows = await self.ask("history", who) if who else []
         self.finish({"items": [{**r, "title": self.tests[r["test"]]["title"]} for r in rows if r["test"] in self.tests]})
 
     async def post(self):
         test = self.tests.get(str(self.body().get("test")))
         if not test:
             raise tornado.web.HTTPError(404, "This test was not found.")
-        if not self.settings["limiter"].allow(self.visitor()):
+        user = self.user()
+        if self.settings["google"] and not user:
+            raise tornado.web.HTTPError(401, "Sign in to start a test.")
+        if not self.settings["limiter"].allow(user["id"] if user else self.visitor()):
             raise tornado.web.HTTPError(429, "Too many tests were started from here. Please try again in an hour.")
-        browser = self.browser() or str(uuid.uuid4())
-        attempt = await self.ask("create", test["id"], browser)
-        self.set_cookie(VISITOR, browser, expires_days=YEAR, httponly=True, samesite="Lax", secure=TRUST_PROXY)
+        who = self.who() or str(uuid.uuid4())
+        attempt = await self.ask("create", test["id"], who)
+        if not user:
+            self.keep(VISITOR, who)
         self.finish(self.state(attempt, test))
 
 
@@ -211,22 +273,24 @@ class NotFound(Api):
 
 class Files(tornado.web.StaticFileHandler):
     def set_extra_headers(self, path):
-        for k, v in HEADERS.items():
+        for k, v in self.settings["headers"].items():
             self.set_header(k, v)
         self.set_header("Cache-Control", "public, max-age=31536000" if path.startswith("fonts") else "no-cache")
 
 
-def make_app(tests=None, db=None):
+def make_app(tests=None, db=None, google=None):
     db = db or store.from_environment(os.environ.get("DB_PATH") or os.path.join(ROOT, "data", "local.sqlite3"))
     if tests is None:  # with Supabase the tests come from there: see keep_tests
         tests = {} if hasattr(db, "tests") else content.load(os.environ.get("CONTENT_DIR") or os.path.join(ROOT, "content"))
     return tornado.web.Application([
-        (r"/api/health", Health), (r"/api/config", Config), (r"/api/attempts", Attempts),
+        (r"/api/health", Health), (r"/api/config", Config), (r"/api/signin", SignIn), (r"/api/signout", SignOut),
+        (r"/api/attempts", Attempts),
         (rf"/api/attempts/{UUID}", Attempt), (rf"/api/attempts/{UUID}/modules/(\d)", Module),
         (rf"/api/attempts/{UUID}/modules/(\d)/begin", Begin), (rf"/api/attempts/{UUID}/results", Results),
         (r"/api/.*", NotFound),
         (r"/(.*)", Files, {"path": os.path.join(ROOT, "public"), "default_filename": "index.html"}),
-    ], tests=tests, store=db, limiter=Limiter(STARTS_PER_HOUR), compress_response=True)
+    ], tests=tests, store=db, limiter=Limiter(STARTS_PER_HOUR), sign_ins=Limiter(SIGN_INS_PER_HOUR), google=google,
+        headers=headers(bool(google)), cookie_secret=signin.cookie_secret(), compress_response=True)
 
 
 async def read_tests(app):
@@ -255,8 +319,13 @@ async def keep_tests(app):
 
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    app = make_app()
+    app = make_app(google=signin.from_environment())
     from_database = hasattr(app.settings["store"], "tests")
+    if from_database:  # so that a visitor who wakes the server does not see a site without tests
+        try:
+            await asyncio.wait_for(read_tests(app), 15)
+        except Exception:
+            log.exception("The tests are not here yet")
     reader = asyncio.create_task(keep_tests(app)) if from_database else None  # noqa: F841 (kept so that it is not collected)
     port = int(os.environ.get("PORT", 8080))
     app.listen(port, max_body_size=MAX_BODY)

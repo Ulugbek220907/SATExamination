@@ -2,13 +2,17 @@
 """All automated tests. Uses its own small test, so it runs without the real questions."""
 
 import asyncio
+import base64
+import hashlib
 import http.server
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.parse
 
@@ -17,7 +21,7 @@ import tornado.testing
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import server  # noqa: E402
-from exam import content, marking, markup, store  # noqa: E402
+from exam import content, marking, markup, signin, store  # noqa: E402
 
 TEXT = "This passage exists only for the automated tests. It is long enough to pass the length check, because it goes on for a while " \
        "and says nothing at all about anything, which is all that is asked of it."
@@ -184,18 +188,171 @@ class Tables(unittest.TestCase):
         self.assertEqual(list(app.settings["tests"]), ["t"])
 
 
-class Server(tornado.testing.AsyncHTTPTestCase):
+def prime(bits, rng):
+    while True:
+        p = rng.getrandbits(bits) | (3 << bits - 2) | 1
+        if p % 65537 != 1 and all(pow(a, p - 1, p) == 1 for a in (2, 3, 5, 7)):
+            return p
+
+
+class FakeGoogle:
+    """Google's side of signing in, with a key made here."""
+
+    CLIENT = "123-abc.apps.googleusercontent.com"
+
+    def __init__(self):
+        rng = random.Random(7)
+        p, q = prime(512, rng), prime(512, rng)
+        self.n, self.d, self.fetched = p * q, pow(65537, -1, (p - 1) * (q - 1)), 0
+
+    def keys(self):
+        self.fetched += 1
+        return {"k1": (self.n, 65537)}
+
+    def token(self, header=None, **claims):
+        e = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()  # noqa: E731
+        claims = {"iss": "https://accounts.google.com", "aud": self.CLIENT, "sub": "1", "email": "Aziz@gmail.com", "email_verified": True,
+                  "name": "Aziz  Karimov", "exp": time.time() + 600, **claims}
+        message = e(json.dumps(header or {"alg": "RS256", "kid": "k1"}).encode()) + "." + e(json.dumps(claims).encode())
+        tail = signin.SHA256_PREFIX + hashlib.sha256(message.encode()).digest()
+        padded = b"\x00\x01" + b"\xff" * (128 - len(tail) - 3) + b"\x00" + tail
+        return message + "." + e(pow(int.from_bytes(padded, "big"), self.d, self.n).to_bytes(128, "big"))
+
+
+GOOGLE = FakeGoogle()
+
+
+class Token(unittest.TestCase):
+    def setUp(self):
+        GOOGLE.fetched = 0
+        self.google = signin.Google(GOOGLE.CLIENT, GOOGLE.keys)
+
+    def test_good(self):
+        for _ in range(3):
+            self.assertEqual(self.google.verify(GOOGLE.token()), {"sub": "1", "email": "aziz@gmail.com", "name": "Aziz Karimov"})
+        self.assertEqual(self.google.verify(GOOGLE.token(name=None))["name"], "Aziz")
+        self.assertEqual(GOOGLE.fetched, 1)
+
+    def test_refused(self):
+        good = GOOGLE.token()
+        head, body, signature = good.split(".")
+        other = GOOGLE.token(sub="2").split(".")[1]
+        bad = [None, 5, "", "a.b.c", good[:-4] + "AAAA", f"{head}.{other}.{signature}", f"{head}.{body}.", "x" * 9000,
+               GOOGLE.token({"alg": "none", "kid": "k1"}), GOOGLE.token({"alg": "HS256", "kid": "k1"}), GOOGLE.token({"alg": "RS256", "kid": "k2"}), GOOGLE.token({"alg": "RS256"}),
+               GOOGLE.token(aud="another-site"), GOOGLE.token(iss="https://evil.example"), GOOGLE.token(exp=time.time() - 90), GOOGLE.token(exp=None),
+               GOOGLE.token(sub=""), GOOGLE.token(email_verified=False), GOOGLE.token(email=None)]
+        for token in bad:
+            with self.assertRaises(signin.SignInError, msg=str(token)[:60]):
+                self.google.verify(token)
+        self.assertEqual(GOOGLE.fetched, 1)  # a made-up key name does not send us to Google each time
+
+    def test_google_is_away(self):
+        def away():
+            raise OSError("away")
+        with self.assertLogs("exam.signin"), self.assertRaises(signin.SignInError) as e:
+            signin.Google(GOOGLE.CLIENT, away).verify(GOOGLE.token())
+        self.assertEqual(e.exception.status, 503)
+        self.google.verify(GOOGLE.token())
+        self.google._fetch, self.google._at = away, time.time() - signin.KEEP - 1
+        with self.assertLogs("exam.signin"):
+            self.assertEqual(self.google.verify(GOOGLE.token())["sub"], "1")  # the key we have still works
+
+    def test_a_pasted_secret_is_not_shown(self):
+        old = os.environ.get("GOOGLE_CLIENT_ID")
+        try:
+            os.environ["GOOGLE_CLIENT_ID"] = "something-secret"
+            with self.assertLogs("exam.signin") as logs:
+                self.assertIsNone(signin.from_environment())
+            self.assertNotIn("something-secret", "".join(logs.output))
+            os.environ["GOOGLE_CLIENT_ID"] = f" {GOOGLE.CLIENT} "
+            self.assertEqual(signin.from_environment().client, GOOGLE.CLIENT)
+        finally:
+            os.environ.pop("GOOGLE_CLIENT_ID") if old is None else os.environ.update(GOOGLE_CLIENT_ID=old)
+
+
+class Site(tornado.testing.AsyncHTTPTestCase):
+    """The server with one browser, which keeps its cookies."""
+
+    google = None
+
     def get_app(self):
-        self.db = store.SqliteStore(":memory:")
-        return server.make_app({"t": fixture()}, self.db)
+        self.db, self.jar = store.SqliteStore(":memory:"), {}
+        return server.make_app({"t": fixture()}, self.db, self.google and signin.Google(self.google.CLIENT, self.google.keys))
 
     def call(self, path, data=None, **headers):
+        if self.jar and "Cookie" not in headers:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.jar.items())
         if data is None:
             r = self.fetch(path, headers=headers)
         else:
             r = self.fetch(path, method="POST", body=json.dumps(data), headers={"Content-Type": "application/json", **headers})
+        for line in r.headers.get_list("Set-Cookie"):
+            name, value = line.split(";")[0].split("=", 1)
+            self.jar[name] = value.strip('"')
+            if not self.jar[name]:
+                del self.jar[name]
         return r.code, json.loads(r.body), r
 
+
+class Accounts(Site):
+    google = GOOGLE
+
+    def sign_in(self, **claims):
+        return self.call("/api/signin", {"credential": GOOGLE.token(**claims)})
+
+    def finish_a_test(self):
+        s = self.call("/api/attempts", {"test": "t"})[1]
+        base = f"/api/attempts/{s['id']}"
+        for number, answers in ((0, {"r1": "B", "r2": "A"}), (1, {"m1": "7.5"})):
+            self.call(f"{base}/modules/{number}/begin", {})
+            self.call(f"{base}/modules/{number}", {"answers": answers})
+        return base
+
+    def test_in_and_out(self):
+        _, c, r = self.call("/api/config")
+        self.assertEqual((c["google"], c["user"]), (GOOGLE.CLIENT, None))
+        self.assertIn("https://accounts.google.com/gsi/client", r.headers["Content-Security-Policy"])
+        self.assertEqual(self.call("/api/attempts", {"test": "t"})[0], 401)
+        self.assertEqual(self.call("/api/signin", {"credential": "a.b.c"})[0], 400)
+        code, body, r = self.sign_in()
+        self.assertEqual((code, body), (200, {"user": {"name": "Aziz Karimov", "email": "aziz@gmail.com"}}))  # and no account number
+        self.assertIn("HttpOnly", r.headers["Set-Cookie"])
+        self.assertEqual(self.call("/api/config")[1]["user"], body["user"])
+        self.assertEqual(self.call("/api/attempts", {"test": "t"})[0], 200)
+        self.assertNotIn("visitor", self.jar)
+        self.call("/api/signout", {})
+        self.assertEqual((self.jar, self.call("/api/config")[1]["user"]), ({}, None))
+
+    def test_results_follow_the_account(self):
+        self.sign_in()
+        base = self.finish_a_test()
+        self.jar = {}  # another device
+        self.assertEqual((self.call(base + "/results")[0], self.call("/api/attempts")[1]), (401, {"items": []}))
+        self.sign_in(email="new@gmail.com")  # the same Google account, renamed
+        self.assertEqual((self.call(base + "/results")[1]["right"], len(self.call("/api/attempts")[1]["items"])), (2, 1))
+        self.assertEqual(self.db._db.execute("select count(*), max(email) from users").fetchone(), (1, "new@gmail.com"))
+
+    def test_nobody_else_sees_them(self):
+        self.sign_in()
+        base = self.finish_a_test()
+        self.jar = {}
+        self.sign_in(sub="2", email="b@gmail.com")
+        for answer in (self.call(base), self.call(base + "/results"), self.call(base + "/modules/0/begin", {})):
+            self.assertEqual(answer[0], 404)
+        self.assertEqual(self.call("/api/attempts")[1], {"items": []})
+        forged = self.jar["session"][:-3] + "abc"
+        self.assertIsNone(self.call("/api/config", Cookie=f"session={forged}")[1]["user"])
+
+    def test_tests_from_before_the_account_are_kept(self):
+        google, self._app.settings["google"] = self._app.settings["google"], None
+        base = self.finish_a_test()
+        self._app.settings["google"] = google
+        self.sign_in()
+        self.assertNotIn("visitor", self.jar)
+        self.assertEqual((self.call(base + "/results")[0], len(self.call("/api/attempts")[1]["items"])), (200, 1))
+
+
+class Server(Site):
     def test_whole_test(self):
         _, s, _ = self.call("/api/attempts", {"test": "t"})
         base = f"/api/attempts/{s['id']}"
@@ -242,6 +399,7 @@ class Server(tornado.testing.AsyncHTTPTestCase):
             self.call(f"{base}{number}/begin", {})
             self.call(f"{base}{number}", {"answers": answers})
         self.assertEqual(self.call("/api/attempts", {"test": "t"}, **mine)[2].headers["Set-Cookie"].split(";")[0], mine["Cookie"])
+        self.assertEqual(self.call(f"/api/attempts/{s['id']}", Cookie="a=b")[0], 404)
         items = self.call("/api/attempts", **mine)[1]["items"]
         self.assertEqual([(i["title"], i["right"], i["total"], bool(i["finished"])) for i in items], [("T", None, None, False), ("T", 2, 3, True)])
         for other in ("visitor=00000000-0000-0000-0000-000000000000", "visitor=x' or 1=1"):
@@ -263,6 +421,8 @@ class Server(tornado.testing.AsyncHTTPTestCase):
         r = self.fetch("/")
         self.assertEqual(r.code, 200)
         self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+        self.assertNotIn("google", r.headers["Content-Security-Policy"])
+        self.assertEqual((self.call("/api/config")[1]["google"], self.call("/api/signin", {"credential": "x"})[0]), (None, 404))
         self.assertIn("trademark registered by the College Board", self.fetch("/js/app.js").body.decode())
         self.assertEqual(self.fetch("/img/suzani.svg").headers["Content-Type"], "image/svg+xml")
 

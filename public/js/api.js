@@ -15,6 +15,8 @@
   }
   window.examApi = {
     config: () => call("/config"),
+    signIn: (credential) => call("/signin", { credential }),
+    signOut: () => call("/signout", {}),
     history: () => call("/attempts"),
     start: (test) => call("/attempts", { test }),
     state: (id) => call(`/attempts/${id}`),

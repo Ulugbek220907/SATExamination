@@ -1,11 +1,11 @@
-/** The pages around the test: home, tests, progress, about and results. The address after # says which one is open. */
+/** The pages around the test: home, tests and results, and signing in. The address after # says which one is open. */
 (function () {
   "use strict";
   const api = window.examApi, { store, esc, show, leave } = window.examScreen;
   const app = document.getElementById("app");
   const CURRENT = "exam:current", CURRENT_TEST = "exam:test"; // the open attempt, and which test it is
   const PETALS = ["#c4272d", "#2b5ba3", "#7b1b2d", "#1f6d4e"];
-  let config = { name: "", tests: [] };
+  let config = { name: "", tests: [], google: null, user: null };
   let turn = 0; // the page being drawn; a slow answer for an earlier page is dropped
 
   const top = () => { if (window.siteScroll) window.siteScroll.scrollTo(0, { immediate: true, force: true }); window.scrollTo(0, 0); };
@@ -23,10 +23,13 @@
     return `<svg class="flower" viewBox="-50 -50 100 100" aria-hidden="true">${petals}<circle r="9" fill="#efb431"/><circle r="4" fill="${colour}"/></svg>`;
   }
 
-  const LINKS = [["tests", "Tests"], ["progress", "Progress"], ["about", "About"]];
+  const LINKS = [["tests", "Tests"]];
   const BELT = '<div class="belt" aria-hidden="true"></div>';
   const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${esc(config.name)}</a>
-    <nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
+    <div class="top-in"><nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>${account()}</div></header>`;
+  /** The right end of the top line: who is signed in, or the way in. */
+  const account = () => (config.user ? `<details class="me"><summary><span>${esc(config.user.name.split(" ")[0])}</span></summary><div><p><b>${esc(config.user.name)}</b><br>${esc(config.user.email)}</p><button class="btn line" data-a="signout">Sign out</button></div></details>`
+    : config.google ? '<button class="enter" data-a="signin">Sign in</button>' : "");
   /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
   const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
       <p class="foot-note">SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this site. © ${new Date().getFullYear()}</p></div>
@@ -67,67 +70,66 @@
     const count = tests.reduce((n, t) => n + t.questions, 0);
     const row = (t, i) => {
       const [name] = t.title.split(/[,:]/), here = open && t.id === openTest, main = open ? here : i === 0;
-      return `<li><h2>${esc(name)}</h2><p>${t.sections.map((x) => `<b>${x.questions} ${esc(x.name)}</b>`).join(", ")}<span>${t.questions} questions, ${t.minutes} minutes</span></p>
+      return `<li><h2>${esc(name)}</h2><p>${t.sections.map((x) => `<b>${x.questions} ${esc(x.name)}</b>`).join(", ")}<span>${about(t)}</span>${last(t)}</p>
         <button class="btn${main ? "" : " line"}" data-a="${here ? "resume" : "start"}" data-test="${esc(t.id)}" aria-label="${here ? "Continue" : "Start"} ${esc(name)}">${here ? "Continue" : "Start"}</button></li>`;
     };
     app.innerHTML = `<div class="page home">${head("")}<main class="panel hero"><div class="lattice" aria-hidden="true"></div>
       <h1 class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</h1>
       <div class="rows"><p class="x-error" role="alert"></p><ul>
         ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
-        <p class="note">No sign-up. Your results stay on the <a href="#/progress">Progress</a> page of this browser.</p></div>
+        ${config.user ? "" : `<p class="note">${config.google ? "Sign in with Google to start. Your results are kept in your account." : "Your results stay in this browser."}</p>`}</div>
       <div class="branch" aria-hidden="true"></div></main>${foot()}</div>`;
     sway(app.querySelector(".branch"));
     top();
+    lastResults();
   }
 
-  // -- tests, progress, about ------------------------------------------------------------------------------------------
+  // -- the last result of each test --------------------------------------------------------------------------------------
 
-  const date = (sec) => new Date(sec * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const last = (t) => `<a class="last" data-last="${esc(t.id)}" hidden></a>`;
+
+  /** They come after the page, because the database is far away. If they do not come, the page is complete without them. */
+  async function lastResults() {
+    const mine = turn;
+    let items;
+    try {
+      items = (await api.history()).items; // newest first
+    } catch (e) {
+      return;
+    }
+    if (mine !== turn) return;
+    app.querySelectorAll("[data-last]").forEach((a) => {
+      const done = items.find((i) => i.finished && i.test === a.dataset.last);
+      if (!done) return;
+      a.href = `#/results/${done.id}`;
+      a.textContent = `Last result: ${done.right} of ${done.total}`;
+      a.hidden = false;
+    });
+  }
+
+  // -- tests -----------------------------------------------------------------------------------------------------------
 
   function tests() {
     const list = sorted(), open = store.get(CURRENT);
     page("tests", "Tests", `${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}
       <p class="x-error" role="alert"></p>
-      ${list.length ? `<ul class="list">${list.map((t, i) => `<li>${flower(12, 12, PETALS[i % PETALS.length])}<div><h2>${esc(t.title)}</h2><p>${about(t)}</p></div>
+      ${list.length ? `<ul class="list">${list.map((t, i) => `<li>${flower(12, 12, PETALS[i % PETALS.length])}<div><h2>${esc(t.title)}</h2><p>${about(t)}</p>${last(t)}</div>
         <button class="btn${open ? " line" : ""}" data-a="start" data-test="${esc(t.id)}" aria-label="Start ${esc(t.title)}">Start</button></li>`).join("")}</ul>` : "<p>The first test is on its way.</p>"}`);
-  }
-
-  async function progress() {
-    const mine = ++turn, main = page("progress", "Progress", "<p>Loading your tests…</p>");
-    let items;
-    try {
-      items = (await api.history()).items;
-    } catch (e) {
-      if (mine === turn) sorry(main, e);
-      return;
-    }
-    if (mine !== turn) return;
-    const done = items.filter((i) => i.finished), open = store.get(CURRENT) && items.some((i) => i.id === store.get(CURRENT) && !i.finished);
-    main.innerHTML = `${open ? '<p class="act"><button class="btn" data-a="resume">Continue your test</button><span>You have a test open.</span></p>' : ""}<p class="x-error" role="alert"></p>
-      ${done.length ? `<p class="lead">Each finished test is a flower. The more you got right, the more petals have colour.</p>
-        <ul class="garden">${done.map((i, k) => `<li><a href="#/results/${esc(i.id)}">${flower(Math.round((i.right / i.total) * 12), 12, PETALS[k % PETALS.length])}
-          <strong>${i.right} of ${i.total}</strong><span>${esc(i.title)}</span><span class="when">${date(i.finished)}</span></a></li>`).join("")}</ul>`
-      : `<div class="empty-garden" aria-hidden="true">${[5, 8, 12, 8, 5].map((n) => flower(0, n)).join("")}</div><p class="lead">Finish a test and its result will be kept here.</p>${open ? "" : '<p class="act"><a class="btn" href="#/tests">Choose a test</a></p>'}`}`;
-  }
-
-  function aboutPage() {
-    page("about", "About", `<div class="hanging" aria-hidden="true"></div><div class="prose">
-      <h2>What this is</h2><p>${esc(config.name)} is practice for the digital SAT® exam, made for students in Uzbekistan. You work through timed sections as on the real exam, then see why each answer is right or wrong.</p>
-      <h2>Why 1200</h2><p>In Uzbekistan an applicant with 1200 or more can compete for an additional state grant in bachelor's programmes whose entrance exams include the certificate's subjects. It is a right to compete, not a guaranteed place. The rule is in <a href="https://lex.uz/uz/docs/-7726569" target="_blank" rel="noopener">Cabinet of Ministers resolution No. 578</a>, annex 1, point 42. The ministry sets the details each year.</p>
-      <h2>The questions</h2><p>We write every question ourselves, from the published description of the exam. Each answer is solved a second time without looking at the key before it goes on the site.</p>
-      <h2>What we keep</h2><p>There is no sign-up, so we do not know your name or email. Your browser gets a random number, and your answers and results are stored under it. That is how the Progress page finds your tests on this device. If you clear your browser's data, they no longer appear.</p></div>`);
+    lastResults();
   }
 
   // -- results ---------------------------------------------------------------------------------------------------------
 
   async function results(id) {
-    const mine = ++turn, main = page("progress", "Results", "<p>Loading your results…</p>");
+    const mine = ++turn, main = page("tests", "Results", "<p>Loading your results…</p>");
     let r;
     try {
       r = await api.results(id);
     } catch (e) {
       if (mine !== turn) return;
       if (e.status === 403) { retitle("This test is not finished yet"); main.innerHTML = '<p class="act"><a class="btn" href="#/tests">Go to the tests</a></p>'; }
+      else if (e.status === 404) { retitle("This result is not in your account"); main.innerHTML = '<p class="act"><a class="btn" href="#/tests">Go to the tests</a></p>'; }
+      else if (e.status === 401) { retitle("Sign in to see this result"); main.innerHTML = '<p class="act"><button class="btn" data-a="signin">Sign in</button></p>'; }
       else sorry(main, e);
       return;
     }
@@ -155,6 +157,77 @@
     return `<details class="r ${state}"><summary><span class="n">${q.section === "Math" ? "Math" : "Reading"} ${q.number}</span><span class="s">${esc(q.skill)}</span><span class="v">${word}</span></summary>
       <div class="r-in">${q.stimulus ? `<div class="r-text">${q.stimulus}</div>` : ""}<div class="r-stem">${q.stem}</div>
       <div class="r-why"><h3>Why</h3>${q.explanation.map((p) => `<p>${p}</p>`).join("")}</div>${options}<p class="level">${esc(q.area)}, ${q.level}</p></div></details>`;
+  }
+
+  // -- signing in --------------------------------------------------------------------------------------------------------
+
+  /** Google's own script. It is asked for only when someone is about to sign in, so other visitors send Google nothing. */
+  let gsi = null, onGoogle = null;
+  function google() {
+    gsi = gsi || new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onerror = reject;
+      script.onload = () => {
+        const id = window.google.accounts.id;
+        id.initialize({ client_id: config.google, ux_mode: "popup", auto_select: false, callback: (answer) => { if (onGoogle) onGoogle(answer.credential); } });
+        resolve(id);
+      };
+      document.head.append(script);
+    });
+    gsi.catch(() => { gsi = null; }); // a failed load can be tried again
+    return gsi;
+  }
+
+  /** Google refuses to sign anyone in inside another app's built-in browser, and links here are often opened from Telegram or Instagram. */
+  const insideAnApp = () => {
+    const ua = navigator.userAgent;
+    return Boolean(window.TelegramWebview || window.TelegramWebviewProxy) || /; wv\)|Telegram|Instagram|FBAN|FBAV/.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua));
+  };
+
+  /** Asks the student to sign in. Resolves true when they have, false when they close the window. */
+  function signIn(why) {
+    if (config.user) return Promise.resolve(true);
+    app.querySelectorAll(".ask").forEach((x) => x.remove());
+    app.insertAdjacentHTML("beforeend", `<dialog class="x-dialog ask narrow" aria-labelledby="ask"><div class="x-dialog-in">
+      <div class="x-dialog-top"><h2 id="ask">${why || "Sign in"}</h2><button class="x-tool" data-a="close">Close</button></div>
+      <p>${insideAnApp() ? `Google does not allow sign-in inside other apps. Open <b>${esc(location.host)}</b> in Chrome or Safari.` : "Use your Gmail account. If you are new here, this makes your account."}</p>
+      <div class="google"></div><p class="x-error" role="alert"></p>
+      <p class="keep">We keep your name, your email address and your test results.</p></div></dialog>`);
+    const box = app.querySelector(".ask"), slot = box.querySelector(".google"), error = box.querySelector(".x-error");
+    box.showModal();
+    google().then((id) => id.renderButton(slot, { type: "standard", theme: "filled_blue", size: "large", shape: "pill", text: "continue_with", locale: "en", width: Math.min(400, slot.clientWidth) }))
+      .catch(() => { error.textContent = "Google sign-in did not load. Check your connection and try again."; });
+    return new Promise((resolve) => {
+      onGoogle = async (credential) => {
+        error.textContent = "";
+        slot.classList.add("busy");
+        try {
+          config.user = (await api.signIn(credential)).user;
+          app.querySelectorAll(".enter").forEach((x) => { x.outerHTML = account(); });
+          app.querySelectorAll(".note").forEach((x) => x.remove());
+          box.close();
+        } catch (e) {
+          error.textContent = e.message;
+        }
+        slot.classList.remove("busy");
+      };
+      box.addEventListener("close", () => { onGoogle = null; box.remove(); resolve(Boolean(config.user)); }, { once: true });
+    });
+  }
+
+  /** Does something that needs an account, and asks for one first if it has to. False: the student closed the window. */
+  async function signedIn(job, why) {
+    if (config.google && !config.user && !(await signIn(why))) return false;
+    try {
+      await job();
+    } catch (e) {
+      if (e.status !== 401 || !config.google) throw e;
+      config.user = null; // signed out in another tab
+      if (!(await signIn(why))) return false;
+      await job();
+    }
+    return true;
   }
 
   // -- moving about ----------------------------------------------------------------------------------------------------
@@ -205,12 +278,10 @@
 
   function route() {
     const [, name, id] = location.hash.split("/");
-    if (name === "test") return resume().catch((e) => sorry(page("", "", ""), e));
+    if (name === "test") return signedIn(resume, "Sign in to continue").then((ok) => { if (!ok) go("#/"); }).catch((e) => sorry(page("", "", ""), e));
     leave();
     turn += 1;
     if (name === "tests") return tests();
-    if (name === "progress") return progress();
-    if (name === "about") return aboutPage();
     if (name === "results" && id) return results(id);
     return home();
   }
@@ -225,15 +296,20 @@
     const error = app.querySelector(".x-error");
     b.disabled = true;
     try {
-      if (b.dataset.a === "start" && !(await stopForOpen(b.dataset.test))) open(await api.start(b.dataset.test), b.dataset.test);
-      if (b.dataset.a === "start-new") open(await api.start(b.dataset.test), b.dataset.test);
-      if (b.dataset.a === "resume") await resume();
+      const what = b.dataset.a, test = b.dataset.test, start = async () => open(await api.start(test), test);
+      if (what === "start") await signedIn(async () => { if (!(await stopForOpen(test))) await start(); }, "Sign in to start");
+      if (what === "start-new") await signedIn(start, "Sign in to start");
+      if (what === "resume") await signedIn(resume, "Sign in to continue");
+      if (what === "signin" && (await signIn())) route();
+      if (what === "signout") { await api.signOut(); config.user = null; route(); }
       b.disabled = false; // still on the page if the question above was asked
     } catch (err) {
       b.disabled = false;
       if (error) error.textContent = err.message;
     }
   });
+  document.addEventListener("click", (e) => app.querySelectorAll(".me[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") app.querySelectorAll(".me[open]").forEach((m) => { m.open = false; m.firstElementChild.focus(); }); });
   window.addEventListener("hashchange", route);
   window.addEventListener("popstate", () => { if (location.hash === "#/test" && !document.body.classList.contains("in-exam")) route(); });
 

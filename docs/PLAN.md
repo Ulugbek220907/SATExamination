@@ -45,6 +45,7 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [x] Google (Gmail) bilan kirish: kod tayyor va sinalgan. Yoqilgach har bir test uchun kirish kerak, natijalar hisobda saqlanadi
 - [ ] Kirishni yoqish (egasi): Supabase'da `users` jadvalini yaratish, Google Cloud'da Client ID olish, uni Render'ga `GOOGLE_CLIENT_ID` qilib qo'yish
+- [x] Admin sahifa: egasi testni JSON fayl qilib yuklaydi, sayt tekshirib Supabase'ga saqlaydi (31.12.2026). Yoqish uchun Render'ga `ADMIN_EMAILS` qo'yiladi
 - [ ] Keyinroq, kerak bo'lsa: email kodi bilan kirish (xat yuborish xizmati kerak)
 - [ ] Privacy, Terms va College Board bilan bog'liq emasligimiz haqida yozuv
 - [ ] Qancha odam boshladi va oxirigacha ishladi: shuni o'lchash

@@ -45,6 +45,11 @@ def client_id():
     return value
 
 
+def admins():
+    """The addresses that may add tests, from ADMIN_EMAILS (separated by commas or spaces). Google has confirmed whoever signs in with one."""
+    return {e.lower() for e in re.split(r"[,;\s]+", os.environ.get("ADMIN_EMAILS", "")) if "@" in e}
+
+
 def cookie_secret():
     """Signs the sign-in cookies. It is made from the database key, so the owner has nothing more to set."""
     base = os.environ.get("SESSION_SECRET", "").strip() or os.environ.get("SUPABASE_SECRET_KEY", "").strip() or secrets.token_hex(32)

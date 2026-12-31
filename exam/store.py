@@ -172,7 +172,19 @@ class SupabaseStore:
         return {**rows[0], "module_started": _seconds(rows[0]["module_started"]), "finished": _seconds(rows[0]["finished"])}
 
     def tests(self):
-        return [row["body"] for row in self._call("GET", "tests", {"select": "body", "published": "is.true", "order": "id"})]
+        """Every test, hidden ones too: [{id, body, published, updated_at}]."""
+        return self._call("GET", "tests", {"select": "id,body,published,updated_at", "order": "id"})
+
+    def save_test(self, test, published):
+        self._call("POST", "tests", {"on_conflict": "id"}, {"id": test["id"], "body": test, "published": published, "updated_at": _iso(time.time())},
+                   "return=minimal,resolution=merge-duplicates")
+
+    def publish(self, test_id, published):
+        self._call("PATCH", "tests", {"id": f"eq.{test_id}"}, {"published": published}, "return=minimal")
+
+    def attempted(self, test_id):
+        """Whether any student has started this test."""
+        return bool(self._call("GET", "attempts", {"select": "id", "test_id": f"eq.{test_id}", "limit": 1}))
 
     def user(self, sub, email, name):
         return self._call("POST", "users", {"on_conflict": "google_sub", "select": "id,email,name"},

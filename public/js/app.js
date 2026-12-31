@@ -28,7 +28,7 @@
   const head = (here) => `${BELT}<header class="top"><a class="brand" href="#/">${esc(config.name)}</a>
     <div class="top-in"><nav aria-label="Pages">${LINKS.map(([k, name]) => `<a href="#/${k}"${k === here ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>${account()}</div></header>`;
   /** The right end of the top line: who is signed in, or the way in. */
-  const account = () => (config.user ? `<details class="me"><summary><span>${esc(config.user.name.split(" ")[0])}</span></summary><div><p><b>${esc(config.user.name)}</b><br>${esc(config.user.email)}</p><button class="btn line" data-a="signout">Sign out</button></div></details>`
+  const account = () => (config.user ? `<details class="me"><summary><span>${esc(config.user.name.split(" ")[0])}</span></summary><div><p><b>${esc(config.user.name)}</b><br>${esc(config.user.email)}</p>${config.user.admin ? '<a class="btn line" href="#/admin">Admin</a>' : ""}<button class="btn line" data-a="signout">Sign out</button></div></details>`
     : config.google ? '<button class="enter" data-a="signin">Sign in</button>' : "");
   /** The name stands on the horizon, and the caravan, a picture with its sky cut out, passes in front of it. */
   const foot = () => `<footer class="foot"><div class="vine" aria-hidden="true"></div><div class="foot-in"><nav aria-label="Pages, again">${LINKS.map(([k, name]) => `<a href="#/${k}">${name}</a>`).join("")}</nav>
@@ -230,6 +230,18 @@
     return true;
   }
 
+  /** The owner's page, in a file of its own that students never load. */
+  function admin() {
+    const mine = turn, main = page("", "Admin", "<p>Loading…</p>");
+    const draw = () => { if (mine === turn) window.siteAdmin(main, { refresh: async () => { config = await api.config(); } }); };
+    if (window.siteAdmin) return draw();
+    const script = document.createElement("script");
+    script.src = "js/admin.js";
+    script.onload = draw;
+    script.onerror = () => sorry(main, new Error("There is no connection."));
+    return document.head.append(script);
+  }
+
   // -- moving about ----------------------------------------------------------------------------------------------------
 
   /** Puts a test on the screen and in the address, so that a refresh comes back to it and Back leaves it. */
@@ -266,7 +278,7 @@
     }
     if (state.finished || (!state.started && !state.module.index)) return false; // over, or not begun: nothing to lose
     const name = (key) => { const t = config.tests.find((x) => x.id === key); return t && esc(t.title.split(/[,:]/)[0]); };
-    const old = name(store.get(CURRENT_TEST)) || "your test", next = name(test), again = old === next;
+    const old = name(store.get(CURRENT_TEST)) || "your test", next = name(test) || "this test", again = old === next;
     app.querySelectorAll(".ask").forEach((x) => x.remove());
     app.insertAdjacentHTML("beforeend", `<dialog class="x-dialog ask" aria-labelledby="ask"><div class="x-dialog-in">
       <div class="x-dialog-top"><h2 id="ask">You have a test open</h2><button class="x-tool" data-a="close">Close</button></div>
@@ -282,6 +294,7 @@
     leave();
     turn += 1;
     if (name === "tests") return tests();
+    if (name === "admin") return admin();
     if (name === "results" && id) return results(id);
     return home();
   }

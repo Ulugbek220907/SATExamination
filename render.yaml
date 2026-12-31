@@ -23,6 +23,9 @@ services:
       # client secret is not needed and must not be put here. Empty: no sign-in, results are kept for the browser.
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Who may open the admin page: Google addresses, separated by commas.
+      - key: ADMIN_EMAILS
+        sync: false
       # Without Supabase, tests are Secret Files (Environment > Secret Files) and attempts are lost when the service sleeps.
       - key: CONTENT_DIR
         value: /etc/secrets

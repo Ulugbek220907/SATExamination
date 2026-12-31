@@ -12,6 +12,7 @@ Practice test server (Tornado). Serves public/ and a small JSON API:
   POST /api/attempts/<id>/modules/<n>/begin  start the clock of module n and get its questions, without answers
   POST /api/attempts/<id>/modules/<n>      hand in module n; answers with what comes next
   GET  /api/attempts/<id>/results          answers and explanations, only after the last module
+  /api/admin/...                           tests: list, upload, hide, download; only for the addresses in ADMIN_EMAILS
 
 The server decides the order: a module that was handed in cannot be opened or changed again, and no correct answer leaves
 the server before the end. With GOOGLE_CLIENT_ID set, a test needs an account; without it, a browser's random number is enough.
@@ -37,6 +38,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_NAME = os.environ.get("SITE_NAME", "SATuration")
 UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 MAX_BODY = 64 * 1024
+MAX_TEST = 3 * 1024 * 1024  # an uploaded test file
 STARTS_PER_HOUR = int(os.environ.get("STARTS_PER_HOUR", 60))
 REFRESH = 300  # seconds between looks at the tests in the database
 VISITOR, SESSION, YEAR = "visitor", "session", 365  # cookies: a browser's random number, who is signed in, and their days
@@ -137,6 +139,10 @@ class Api(tornado.web.RequestHandler):
         user = self.user()
         return user["id"] if user else self.browser()
 
+    def is_admin(self):
+        user = self.user()
+        return bool(user) and user["email"] in self.settings["admins"]
+
     def keep(self, name, value, sign=False):
         (self.set_signed_cookie if sign else self.set_cookie)(name, value, expires_days=YEAR, httponly=True, samesite="Lax", secure=TRUST_PROXY)
 
@@ -175,8 +181,9 @@ class Health(Api):
 class Config(Api):
     def get(self):
         user, google = self.user(), self.settings["google"]
-        self.finish({"name": SITE_NAME, "tests": [content.summary(t) for t in self.tests.values()], "google": google.client if google else None,
-                     "user": {"name": user["name"], "email": user["email"]} if user else None})
+        self.finish({"name": SITE_NAME, "google": google.client if google else None,
+                     "tests": [content.summary(t) for k, t in self.tests.items() if k not in self.settings["hidden"]],
+                     "user": {"name": user["name"], "email": user["email"], "admin": self.is_admin()} if user else None})
 
 
 class SignIn(Api):
@@ -198,7 +205,7 @@ class SignIn(Api):
             await self.ask("adopt", browser, user["id"])
             self.clear_cookie(VISITOR)
         self.keep(SESSION, json.dumps(user), sign=True)
-        self.finish({"user": {"name": user["name"], "email": user["email"]}})
+        self.finish({"user": {"name": user["name"], "email": user["email"], "admin": user["email"] in self.settings["admins"]}})
 
 
 class SignOut(Api):
@@ -215,7 +222,7 @@ class Attempts(Api):
 
     async def post(self):
         test = self.tests.get(str(self.body().get("test")))
-        if not test:
+        if not test or (test["id"] in self.settings["hidden"] and not self.is_admin()):  # an admin may try a hidden test
             raise tornado.web.HTTPError(404, "This test was not found.")
         user = self.user()
         if self.settings["google"] and not user:
@@ -266,6 +273,79 @@ class Results(Api):
         self.finish(content.review(test, attempt["answers"]))
 
 
+class Admin(Api):
+    """What only the owner may do. Whoever is asking is checked before anything is read."""
+
+    def prepare(self):
+        super().prepare()
+        if not self.user():
+            raise tornado.web.HTTPError(401, "Sign in to open this page.")
+        if not self.is_admin():
+            raise tornado.web.HTTPError(403, "This page is for the site's owner.")
+        if not hasattr(self.store, "save_test"):
+            raise tornado.web.HTTPError(409, "Tests can be added only when the site is connected to Supabase.")
+
+
+class AdminTests(Admin):
+    async def get(self):
+        await read_tests(self.application)
+        self.finish({"tests": self.settings["shelf"], "skills": [{"key": k, "section": content.SECTIONS[s], "name": n} for k, (s, _, n) in content.SKILLS.items()]})
+
+
+@tornado.web.stream_request_body
+class AdminFile(Admin):
+    """A test file. It is checked always, and kept if the address says ?save=publish or ?save=hide."""
+
+    def prepare(self):
+        self.parts = []
+        super().prepare()
+        self.request.connection.set_max_body_size(MAX_TEST)
+
+    def data_received(self, chunk):
+        self.parts.append(chunk)
+
+    async def post(self):
+        test, problems = await asyncio.get_running_loop().run_in_executor(None, content.read, b"".join(self.parts))
+        if problems:
+            return self.finish({"problems": problems[:40], "more": max(0, len(problems) - 40)})
+        old = self.tests.get(test["id"])
+        if old and content.question_ids(old) != content.question_ids(test) and await self.ask("attempted", test["id"]):
+            return self.finish({"problems": [f"Students have already taken a test with the id \"{test['id']}\", and its questions are different. "
+                                             "Give this file another id, then hide the old test."], "more": 0})
+        save = self.get_query_argument("save", "")
+        if save in ("publish", "hide"):
+            await self.ask("save_test", test, save == "publish")
+            await read_tests(self.application)
+            log.info("Test %s was saved from the admin page (%s)", test["id"], save)
+        self.finish({"problems": [], "test": content.summary(test), "replaces": old["title"] if old else None, "saved": save in ("publish", "hide")})
+
+
+class AdminTest(Admin):
+    def get(self, test_id):
+        """The file itself, answers included, to keep or to correct."""
+        if test_id not in self.tests:
+            raise tornado.web.HTTPError(404, "This test was not found.")
+        self.set_header("Content-Type", "application/json; charset=utf-8")
+        self.set_header("Content-Disposition", f'attachment; filename="{test_id}.json"')
+        self.finish(json.dumps(self.tests[test_id], ensure_ascii=False, indent=2))
+
+    async def post(self, test_id):
+        published = self.body().get("published")
+        if test_id not in self.tests or not isinstance(published, bool):
+            raise tornado.web.HTTPError(404, "This test was not found.")
+        await self.ask("publish", test_id, published)
+        await read_tests(self.application)
+        self.finish({"tests": self.settings["shelf"]})
+
+
+class Example(Admin):
+    def get(self):
+        self.set_header("Content-Type", "application/json; charset=utf-8")
+        self.set_header("Content-Disposition", 'attachment; filename="example-test.json"')
+        with open(os.path.join(ROOT, "exam", "example.json"), "rb") as f:
+            self.finish(f.read())
+
+
 class NotFound(Api):
     def prepare(self):
         raise tornado.web.HTTPError(404, "Not found")
@@ -278,7 +358,7 @@ class Files(tornado.web.StaticFileHandler):
         self.set_header("Cache-Control", "public, max-age=31536000" if path.startswith("fonts") else "no-cache")
 
 
-def make_app(tests=None, db=None, google=None):
+def make_app(tests=None, db=None, google=None, admins=()):
     db = db or store.from_environment(os.environ.get("DB_PATH") or os.path.join(ROOT, "data", "local.sqlite3"))
     if tests is None:  # with Supabase the tests come from there: see keep_tests
         tests = {} if hasattr(db, "tests") else content.load(os.environ.get("CONTENT_DIR") or os.path.join(ROOT, "content"))
@@ -287,24 +367,32 @@ def make_app(tests=None, db=None, google=None):
         (r"/api/attempts", Attempts),
         (rf"/api/attempts/{UUID}", Attempt), (rf"/api/attempts/{UUID}/modules/(\d)", Module),
         (rf"/api/attempts/{UUID}/modules/(\d)/begin", Begin), (rf"/api/attempts/{UUID}/results", Results),
+        (r"/api/admin/tests", AdminTests), (r"/api/admin/file", AdminFile), (r"/api/admin/example", Example),
+        (r"/api/admin/tests/([a-z0-9][a-z0-9-]{0,60})", AdminTest),
         (r"/api/.*", NotFound),
         (r"/(.*)", Files, {"path": os.path.join(ROOT, "public"), "default_filename": "index.html"}),
-    ], tests=tests, store=db, limiter=Limiter(STARTS_PER_HOUR), sign_ins=Limiter(SIGN_INS_PER_HOUR), google=google,
+    ], tests=tests, hidden=set(), shelf=[], reading=asyncio.Lock(), admins=set(admins), store=db, limiter=Limiter(STARTS_PER_HOUR), sign_ins=Limiter(SIGN_INS_PER_HOUR), google=google,
         headers=headers(bool(google)), cookie_secret=signin.cookie_secret(), compress_response=True)
 
 
 async def read_tests(app):
-    """Takes the published tests from the database. A test with a mistake is left out and named in the log."""
-    found = {}
-    for test in await asyncio.get_running_loop().run_in_executor(None, app.settings["store"].tests):
-        problems = content.check(test)
-        if problems:
-            log.error("Test %s is not shown: %s", test.get("id"), "; ".join(problems[:5]))
-        else:
-            found[test["id"]] = test
-    if set(found) != set(app.settings["tests"]):
-        log.info("Tests from the database: %s", ", ".join(found) or "none")
-    app.settings["tests"] = found
+    """Takes the tests from the database. One with a mistake is left out and named in the log. Hidden ones stay for those who have taken them."""
+    async with app.settings["reading"]:  # one at a time, so that an older answer cannot replace a newer one
+        rows = await asyncio.get_running_loop().run_in_executor(None, app.settings["store"].tests)
+        found, hidden, shelf = {}, set(), []
+        for row in rows:
+            problems = content.check(row["body"])
+            shelf.append({"id": row["id"], "published": row["published"], "updated": row["updated_at"], "problems": problems[:5],
+                          **({} if problems else {"test": content.summary(row["body"])})})
+            if problems:
+                log.error("Test %s is not shown: %s", row["id"], "; ".join(problems[:5]))
+                continue
+            found[row["id"]] = row["body"]
+            if not row["published"]:
+                hidden.add(row["id"])
+        if set(found) != set(app.settings["tests"]):
+            log.info("Tests from the database: %s", ", ".join(found) or "none")
+        app.settings.update(tests=found, hidden=hidden, shelf=shelf)
 
 
 async def keep_tests(app):
@@ -319,7 +407,7 @@ async def keep_tests(app):
 
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    app = make_app(google=signin.from_environment())
+    app = make_app(google=signin.from_environment(), admins=signin.admins())
     from_database = hasattr(app.settings["store"], "tests")
     if from_database:  # so that a visitor who wakes the server does not see a site without tests
         try:

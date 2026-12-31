@@ -96,6 +96,31 @@ class Content(unittest.TestCase):
             change(t)
             self.assertIn(message, "; ".join(content.check(t)))
 
+    def test_any_file_gets_an_answer(self):
+        """Whatever is uploaded, the owner sees what is wrong with it."""
+        with open(os.path.join(ROOT, "exam", "example.json"), "rb") as f:
+            example = f.read()
+        self.assertEqual(content.read(example)[1], [])
+        self.assertEqual(content.read(b"\xef\xbb\xbf" + example)[1], [])  # as Windows Notepad saves it
+        self.assertIn("Line 2", content.read(b'{"id": "x",\n oops}')[1][0])
+        for raw in (b"", b"\xff\xfe\x00", b"[]", b"null", b"7", b"[" * 100000, b'{"modules": 5}', b'{"modules": [5]}', b'{"modules": [{"section": [], "questions": {}}]}'):
+            self.assertTrue(content.read(raw)[1], raw[:20])
+        rng = random.Random(3)
+        for _ in range(400):  # one value of a sound file replaced with something of another kind
+            t = json.loads(example)
+            place = t
+            while True:
+                keys = list(place) if isinstance(place, dict) else list(range(len(place)))
+                key = rng.choice(keys)
+                if not isinstance(place[key], (dict, list)) or not place[key] or rng.random() < .15:
+                    break
+                place = place[key]
+            place[key] = rng.choice([None, 5, "", "<b>", [], [1], {}, {"a": 1}, True, "$x", -1])
+            test, problems = content.read(json.dumps(t).encode())
+            self.assertIsInstance(problems, list)
+            if not problems:
+                content.review(test, {})
+
     def test_folder_from_the_host(self):
         """On Render the tests are secret files, in a folder of their own."""
         with tempfile.TemporaryDirectory() as folder:
@@ -181,11 +206,13 @@ class Tables(unittest.TestCase):
 
     def test_only_sound_tests_are_shown(self):
         broken = {**fixture(), "id": "broken", "modules": []}
-        self.answers += [(200, [{"body": fixture()}, {"body": broken}])]
+        row = {"published": True, "updated_at": "2026-12-31T00:00:00+00:00"}
+        self.answers += [(200, [{**row, "id": "t", "body": fixture()}, {**row, "id": "broken", "body": broken}, {**row, "id": "old", "body": {**fixture(), "id": "old"}, "published": False}])]
         app = server.make_app(db=self.db)
         with self.assertLogs("exam"):
             asyncio.run(server.read_tests(app))
-        self.assertEqual(list(app.settings["tests"]), ["t"])
+        self.assertEqual((list(app.settings["tests"]), app.settings["hidden"]), (["t", "old"], {"old"}))
+        self.assertEqual([bool(r["problems"]) for r in app.settings["shelf"]], [False, True, False])
 
 
 def prime(bits, rng):
@@ -274,10 +301,11 @@ class Site(tornado.testing.AsyncHTTPTestCase):
     """The server with one browser, which keeps its cookies."""
 
     google = None
+    admins = ()
 
     def get_app(self):
         self.db, self.jar = store.SqliteStore(":memory:"), {}
-        return server.make_app({"t": fixture()}, self.db, self.google and signin.Google(self.google.CLIENT, self.google.keys))
+        return server.make_app({"t": fixture()}, self.db, self.google and signin.Google(self.google.CLIENT, self.google.keys), self.admins)
 
     def call(self, path, data=None, **headers):
         if self.jar and "Cookie" not in headers:
@@ -315,7 +343,7 @@ class Accounts(Site):
         self.assertEqual(self.call("/api/attempts", {"test": "t"})[0], 401)
         self.assertEqual(self.call("/api/signin", {"credential": "a.b.c"})[0], 400)
         code, body, r = self.sign_in()
-        self.assertEqual((code, body), (200, {"user": {"name": "Aziz Karimov", "email": "aziz@gmail.com"}}))  # and no account number
+        self.assertEqual((code, body), (200, {"user": {"name": "Aziz Karimov", "email": "aziz@gmail.com", "admin": False}}))  # and no account number
         self.assertIn("HttpOnly", r.headers["Set-Cookie"])
         self.assertEqual(self.call("/api/config")[1]["user"], body["user"])
         self.assertEqual(self.call("/api/attempts", {"test": "t"})[0], 200)
@@ -350,6 +378,97 @@ class Accounts(Site):
         self.sign_in()
         self.assertNotIn("visitor", self.jar)
         self.assertEqual((self.call(base + "/results")[0], len(self.call("/api/attempts")[1]["items"])), (200, 1))
+
+
+class Shelf(store.SqliteStore):
+    """Tests in memory, with the methods that the Supabase store has."""
+
+    def __init__(self):
+        super().__init__(":memory:")
+        self.rows = {}
+
+    def tests(self):
+        return [self.rows[k] for k in sorted(self.rows)]
+
+    def save_test(self, test, published):
+        self.rows[test["id"]] = {"id": test["id"], "body": test, "published": published, "updated_at": "2026-12-31T00:00:00+00:00"}
+
+    def publish(self, test_id, published):
+        self.rows[test_id]["published"] = published
+
+    def attempted(self, test_id):
+        return bool(self._db.execute("select 1 from attempts where test_id=?", (test_id,)).fetchone())
+
+
+class AdminPage(Accounts):
+    admins = ("owner@gmail.com",)
+
+    def get_app(self):
+        app = super().get_app()
+        self.db = app.settings["store"] = Shelf()
+        self.db.save_test(fixture(), True)
+        return app
+
+    def owner(self):
+        self.jar = {}
+        self.sign_in(sub="9", email="Owner@gmail.com")
+
+    def on_the_site(self):
+        return [t["id"] for t in self.call("/api/config")[1]["tests"]]
+
+    def test_only_the_owner(self):
+        paths = [("/api/admin/tests", None), ("/api/admin/file?save=publish", {**fixture(), "id": "new"}), ("/api/admin/tests/t", None),
+                 ("/api/admin/tests/t", {"published": False}), ("/api/admin/example", None)]
+        self.assertEqual([self.call(*p)[0] for p in paths], [401] * 5)
+        self.sign_in()
+        for path in paths:
+            code, _, r = self.call(*path)
+            self.assertEqual(code, 403)
+            self.assertNotIn(b"SECRET", r.body)
+        self.assertEqual(list(self.db.rows), ["t"])
+        self.assertTrue(self.db.rows["t"]["published"])
+        self.owner()
+        self.assertTrue(self.call("/api/config")[1]["user"]["admin"])
+        self.assertEqual(self.call("/api/admin/file", fixture(), **{"Sec-Fetch-Site": "cross-site"})[0], 403)
+        self._app.settings["admins"].clear()  # taken off the list: at once, without signing out
+        self.assertEqual(self.call("/api/admin/tests")[0], 403)
+
+    def test_add_hide_show(self):
+        self.owner()
+        new = {**fixture(), "id": "new", "title": "New"}
+        answer = self.call("/api/admin/file", new)[1]
+        self.assertEqual((answer["problems"], answer["test"]["title"], answer["replaces"], answer["saved"], self.on_the_site()), ([], "New", None, False, ["t"]))
+        self.assertTrue(self.call("/api/admin/file?save=hide", new)[1]["saved"])
+        self.assertEqual(self.on_the_site(), ["t"])
+        self.assertEqual(self.call("/api/attempts", {"test": "new"})[0], 200)  # the owner may try it
+        self.jar = {}
+        self.sign_in()
+        self.assertEqual(self.call("/api/attempts", {"test": "new"})[0], 404)
+        self.owner()
+        self.call("/api/admin/tests/new", {"published": True})
+        self.assertEqual(self.on_the_site(), ["new", "t"])
+        self.assertEqual(self.call("/api/admin/tests/new")[1], new)
+        self.assertEqual(self.call("/api/admin/tests/none", {"published": True})[0], 404)
+        broken = {**new, "modules": []}
+        self.assertIn("modules is missing", self.call("/api/admin/file?save=publish", broken)[1]["problems"])
+        self.assertEqual(self.db.rows["new"]["body"], new)
+        big = self.fetch("/api/admin/file", method="POST", body=b"x" * (server.MAX_TEST + 1), headers={"Content-Type": "application/json", "Cookie": f"session={self.jar['session']}"})
+        self.assertNotEqual(big.code, 200)
+
+    def test_a_test_in_use(self):
+        self.sign_in()
+        base = self.finish_a_test()
+        self.owner()
+        changed = fixture()
+        changed["modules"][0]["questions"].pop()
+        self.assertIn("another id", self.call("/api/admin/file?save=publish", changed)[1]["problems"][0])
+        corrected = fixture()
+        corrected["modules"][0]["questions"][1]["answer"], corrected["modules"][0]["questions"][1]["why_wrong"] = "A", {k: "no" for k in "BCD"}
+        self.assertEqual(self.call("/api/admin/file?save=publish", corrected)[1]["replaces"], "T")
+        self.call("/api/admin/tests/t", {"published": False})
+        self.jar = {}
+        self.sign_in()
+        self.assertEqual((self.on_the_site(), self.call(base + "/results")[1]["right"]), ([], 3))  # hidden, but its results stay
 
 
 class Server(Site):

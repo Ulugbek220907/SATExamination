@@ -1,0 +1,219 @@
+{
+  "id": "my-test",
+  "title": "Test 2, an example",
+  "modules": [
+    {
+      "section": "rw",
+      "seconds": 300,
+      "questions": [
+        {
+          "id": "rw-01",
+          "type": "choice",
+          "skill": "transitions",
+          "level": "easy",
+          "passage": [
+            "The town library used to close at noon on Saturdays. Many students asked for more time to read there after their lessons. ______ the library now stays open until six o'clock every Saturday."
+          ],
+          "stem": "Which choice completes the text with the most logical transition?",
+          "options": {
+            "A": "However,",
+            "B": "As a result,",
+            "C": "For example,",
+            "D": "Similarly,"
+          },
+          "answer": "B",
+          "explanation": [
+            "The longer hours follow from what the students asked for, so the sentence needs a word for a result."
+          ],
+          "why_wrong": {
+            "A": "It shows a contrast, but the second sentence is the reason for the third.",
+            "C": "The new hours are not an example of asking.",
+            "D": "Nothing is compared here."
+          },
+          "source": "Written for this example"
+        },
+        {
+          "id": "rw-02",
+          "type": "choice",
+          "skill": "evidence-data",
+          "level": "medium",
+          "bars": {
+            "caption": "Books borrowed in one week",
+            "x": "Day",
+            "y": "Books",
+            "max": 60,
+            "step": 20,
+            "items": [
+              [
+                "Mon",
+                20
+              ],
+              [
+                "Wed",
+                40
+              ],
+              [
+                "Fri",
+                60
+              ]
+            ],
+            "alt": "Bar graph: Monday 20 books, Wednesday 40, Friday 60."
+          },
+          "passage": [
+            "A librarian counted the books that were borrowed on three days of one week. She thinks that students borrow more books as the week goes on, because they like to read at the weekend."
+          ],
+          "stem": "Which choice uses data from the graph to support the librarian's idea?",
+          "options": {
+            "A": "The same number of books was borrowed on each day.",
+            "B": "More books were borrowed on Monday than on Friday.",
+            "C": "The number of books rose from Monday to Wednesday and again to Friday.",
+            "D": "No books were borrowed on Wednesday."
+          },
+          "answer": "C",
+          "explanation": [
+            "The bars grow from 20 to 40 to 60, which is what the librarian's idea predicts."
+          ],
+          "why_wrong": {
+            "A": "The three bars have different heights.",
+            "B": "Monday has 20 books and Friday has 60.",
+            "D": "Wednesday has 40 books."
+          },
+          "source": "Written for this example"
+        },
+        {
+          "id": "rw-03",
+          "type": "choice",
+          "skill": "synthesis",
+          "level": "medium",
+          "notes_intro": "While researching a topic, a student has taken the following notes:",
+          "notes": [
+            "A melon loses water when it is kept in a warm room.",
+            "Some farmers hang melons in cool, dry sheds made of clay.",
+            "Melons kept this way can last for several months."
+          ],
+          "stem": "The student wants to explain why the sheds are useful. Which choice best uses the notes to do this?",
+          "options": {
+            "A": "Some farmers grow melons.",
+            "B": "Cool, dry clay sheds help melons last for several months.",
+            "C": "Rooms can be warm, and melons contain water.",
+            "D": "Clay is used in many buildings."
+          },
+          "answer": "B",
+          "explanation": [
+            "It names what the sheds are like and what that does for the melons."
+          ],
+          "why_wrong": {
+            "A": "It does not mention the sheds.",
+            "C": "It says nothing about the sheds or their use.",
+            "D": "The notes do not say this, and it does not explain the use."
+          },
+          "source": "Written for this example"
+        }
+      ]
+    },
+    {
+      "section": "math",
+      "seconds": 300,
+      "questions": [
+        {
+          "id": "m-01",
+          "type": "choice",
+          "skill": "linear-functions",
+          "level": "easy",
+          "table": {
+            "caption": "Cost of a taxi ride",
+            "head": [
+              "Kilometres",
+              "Cost (dollars)"
+            ],
+            "rows": [
+              [
+                "1",
+                "5"
+              ],
+              [
+                "2",
+                "7"
+              ],
+              [
+                "3",
+                "9"
+              ]
+            ]
+          },
+          "stem": "The table shows a linear function. Which equation gives the cost $y$ of a ride of $x$ kilometres?",
+          "options": {
+            "A": "$y = 2x + 3$",
+            "B": "$y = 3x + 2$",
+            "C": "$y = 5x$",
+            "D": "$y = 2x + 5$"
+          },
+          "answer": "A",
+          "explanation": [
+            "The cost rises by 2 for each kilometre, so the slope is 2. At $x = 1$ the cost is 5, so $5 = 2 + 3$."
+          ],
+          "why_wrong": {
+            "B": "This gives 8 at $x = 2$, not 7.",
+            "C": "This gives 10 at $x = 2$, not 7.",
+            "D": "This gives 7 at $x = 1$, not 5."
+          },
+          "source": "Written for this example"
+        },
+        {
+          "id": "m-02",
+          "type": "typed",
+          "skill": "nonlinear-functions",
+          "level": "medium",
+          "graph": {
+            "x": [
+              -1,
+              5
+            ],
+            "y": [
+              -2,
+              4
+            ],
+            "curve": [
+              1,
+              -4,
+              3
+            ],
+            "points": [
+              [
+                1,
+                0
+              ],
+              [
+                3,
+                0
+              ]
+            ],
+            "alt": "A parabola that opens up and crosses the x-axis at 1 and 3."
+          },
+          "stem": "The graph shows $y = x^2 - 4x + 3$. What is the sum of the two $x$-intercepts?",
+          "accept": [
+            "4"
+          ],
+          "explanation": [
+            "The graph crosses the $x$-axis at 1 and 3, and $1 + 3 = 4$."
+          ],
+          "source": "Written for this example"
+        },
+        {
+          "id": "m-03",
+          "type": "typed",
+          "skill": "linear-one",
+          "level": "easy",
+          "stem": "If $\\frac{2}{3}x = 5$, what is the value of $x$?",
+          "accept": [
+            "15/2"
+          ],
+          "explanation": [
+            "Multiply both sides by $\\frac{3}{2}$: $x = \\frac{15}{2}$. A student may also type 7.5."
+          ],
+          "source": "Written for this example"
+        }
+      ]
+    }
+  ]
+}

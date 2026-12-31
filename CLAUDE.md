@@ -4,7 +4,7 @@ A practice site for the digital SAT for students in Uzbekistan, by the owner of 
 practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat, updated on 30 Dec 2026. The exam's skills, shares and
+Written on 24 Dec 2026 in the TestDay chat, updated on 31 Dec 2026. The exam's skills, shares and
 our question plan are in [docs/SPEC.md](docs/SPEC.md).
 
 ## Where things are
@@ -13,6 +13,7 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Sign-in with Google: checking the token; accounts are in `users`, results belong to the account | `exam/signin.py`, `exam/store.py` |
 | Server and API; a module's questions leave it only after Begin, answers only after the last module | `server.py` |
 | Test files: format, checks, what the browser may see | `exam/content.py` |
+| Admin page (`#/admin`): the owner uploads a test as a JSON file; it is checked and kept in Supabase; hide, try, download | `public/js/admin.js`, `/api/admin/` in `server.py`, `exam/example.json` |
 | Marking of typed answers by value | `exam/marking.py` |
 | Question markup: `$...$` maths to MathML, xy-graphs and bar graphs to SVG, `[[...]]` underlined; no library to download | `exam/markup.py` |
 | Attempts: Supabase when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set (tests come from there too), SQLite otherwise | `exam/store.py`, `supabase/schema.sql` |
@@ -34,7 +35,9 @@ that one. The owner runs the SQL file and types the keys into Render.
 Sign-in is with Google only, at the owner's wish (30 Dec 2026). `GOOGLE_CLIENT_ID` in Render switches it on, and then every test needs an account;
 the `users` table must be in Supabase first (`supabase/schema.sql`). Without the variable there is no sign-in, and a random number in an HttpOnly
 cookie (`visitor`) ties a browser to its attempts; the first sign-in moves those to the account. The signed cookie's key comes from
-`SUPABASE_SECRET_KEY`, so changing that key signs everyone out. Still to do before launch: Privacy and Terms pages, and deleting an account on request.
+`SUPABASE_SECRET_KEY`, so changing that key signs everyone out. Admins are the Google addresses in
+`ADMIN_EMAILS` (Render), so the admin page needs `GOOGLE_CLIENT_ID` too. A test that students have taken can be corrected, but its question ids may not
+change. The page checks a file's shape, not whether its answers are right or whose questions they are: the content rules below still hold. Still to do before launch: Privacy and Terms pages, and deleting an account on request.
 
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to

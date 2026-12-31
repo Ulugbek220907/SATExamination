@@ -171,3 +171,15 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .r-text ul, .x-text ul { padding-left: 1.2em; display: grid; gap: 6px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* The owner's page */
+.body > h2, .add h2 { font-size: clamp(1.7rem, 1.4rem + 1.4vw, 2.4rem); margin-bottom: 8px; }
+.add { padding-bottom: 56px; } .add h3 { font-size: 1.25rem; margin-bottom: 6px; } .add .act a { color: inherit; font-weight: 600; text-underline-offset: 4px; }
+.pick { display: inline-flex; align-items: center; cursor: pointer; position: relative; overflow: hidden; } .pick:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pick input { position: absolute; inset: 0; opacity: 0; font-size: 0; cursor: pointer; }
+.outcome:not(:empty) { margin-top: 28px; padding: 22px 24px; max-width: 760px; background: var(--paper); border-radius: 12px; }
+.outcome .act { margin-top: 18px; } .problems { padding-left: 1.2em; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.shelf li { flex-wrap: wrap; } .shelf li > div:first-child { flex: 1 1 320px; } .shelf .does { flex: none; display: flex; flex-wrap: wrap; gap: 10px; }
+.shelf .meta { color: var(--muted); font-size: .9rem; } .shelf .meta .on { color: var(--ok); } .shelf code { margin: 0 .5em; }
+.skills { margin-top: 40px; } .skills summary { cursor: pointer; font-weight: 600; min-height: 44px; }
+.skills table { border-collapse: collapse; } .skills :is(th, td) { text-align: left; padding: 6px 24px 6px 0; border-bottom: 1px solid var(--rule); }

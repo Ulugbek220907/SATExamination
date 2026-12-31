@@ -157,23 +157,64 @@ def _words(q):
     return round(len(text) / 6)
 
 
+def read(raw):
+    """(test, problems) from the bytes of an uploaded file. Whatever is in it, the answer is a list of problems and not a crash."""
+    try:
+        test = json.loads(raw.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        return None, ["This is not a text file. Save it as JSON in UTF-8."]
+    except json.JSONDecodeError as e:
+        return None, [f"This is not valid JSON. Line {e.lineno}, column {e.colno}: {e.msg}."]
+    except RecursionError:
+        return None, ["This is not a test file."]
+    problems = check(test)
+    if not problems:
+        try:  # draw all of it once, as a student would see it
+            summary(test)
+            for i in range(len(test["modules"])):
+                public_module(test, i)
+            review(test, {})
+        except Exception as e:
+            problems = [f"The test cannot be drawn ({type(e).__name__}: {e})."]
+    return test, problems
+
+
+def question_ids(test):
+    return [[q["id"] for q in m["questions"]] for m in test["modules"]]
+
+
 def check(test):
     """Every problem in a test file, as plain sentences. An empty list means it may be used."""
+    if not isinstance(test, dict):
+        return ["the file must hold one test: { \"id\": ..., \"title\": ..., \"modules\": [...] }"]
+    modules = test.get("modules") or []
+    if not isinstance(modules, list) or not all(isinstance(m, dict) and isinstance(m.get("questions") or [], list) for m in modules):
+        return ["modules must be a list, and each module needs a list of questions"]
     bad = []
     ids = set()
     for key in ("id", "title", "modules"):
         if not test.get(key):
             bad.append(f"{key} is missing")
+    if not isinstance(test.get("title") or "", str) or len(test.get("title") or "") > 80:
+        bad.append("title must be a text of up to 80 letters")
+    if len(modules) > 9:
+        bad.append("a test can have up to 9 modules")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", str(test.get("id", ""))):
         bad.append("id must be lower-case letters, digits and hyphens")
-    for m in test.get("modules") or []:
-        if m.get("section") not in SECTIONS:
+    for m in modules:
+        if m.get("section") not in list(SECTIONS):  # a list, because the value may be anything
             bad.append(f"unknown section {m.get('section')}")
             continue
         if not isinstance(m.get("seconds"), int) or m["seconds"] < 60:
             bad.append(f"{m['section']}: seconds must be a whole number of 60 or more")
         for q in m.get("questions") or []:
-            bad += [f"{q.get('id', '?')}: {p}" for p in _check_question(q, m["section"])]
+            if not isinstance(q, dict) or not isinstance(q.get("id"), str) or not 0 < len(q["id"]) <= 40:
+                bad.append(f"{m['section']}: every question needs an id, a short text such as \"rw-01\"")
+                continue
+            try:
+                bad += [f"{q['id']}: {p}" for p in _check_question(q, m["section"])]
+            except Exception as e:  # a list where a text should be, and the like
+                bad.append(f"{q['id']}: its shape is not right ({type(e).__name__}: {e})")
             if q.get("id") in ids:
                 bad.append(f"{q['id']}: the id is used twice")
             ids.add(q.get("id"))
@@ -189,7 +230,12 @@ def _check_question(q, section):
             bad.append(f"{key} is missing")
     if bad:
         return bad
-    if SKILLS.get(q["skill"], ("",))[0] != section:
+    for key in ("passage", "notes", "explanation"):
+        if not isinstance(q.get(key, []), list) or not all(isinstance(p, str) for p in q.get(key, [])):
+            return [f"{key} must be a list of texts"]
+    if q["skill"] not in SKILLS:
+        return [f"unknown skill {q['skill']}"]
+    if SKILLS[q["skill"]][0] != section:
         bad.append(f"skill {q['skill']} does not belong to {section}")
     if q["level"] not in LEVELS:
         bad.append(f"unknown level {q['level']}")

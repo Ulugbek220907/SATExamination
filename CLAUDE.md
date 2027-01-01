@@ -1,10 +1,10 @@
 # SAT practice site: read this first
 
 A practice site for the digital SAT for students in Uzbekistan, by the owner of TestDay (www.testday.uz, IELTS
-practice). It has a working name and no domain yet. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
+practice). It has a working name; the owner bought saturation.uz on 1 Jan 2027 and connects it later. The plan, with the current step, is in [docs/PLAN.md](docs/PLAN.md) (in
 Uzbek, for the owner). Keep both files up to date: a new chat knows only what is written here.
 
-Written on 24 Dec 2026 in the TestDay chat, updated on 31 Dec 2026. The exam's skills, shares and
+Written on 24 Dec 2026 in the TestDay chat, updated on 1 Jan 2027. The exam's skills, shares and
 our question plan are in [docs/SPEC.md](docs/SPEC.md).
 
 ## Where things are
@@ -27,6 +27,9 @@ Run: `pip install -r requirements.txt`, `python server.py` (port 8080), `python 
 Trial hosting: `render.yaml` (Render, free plan), `NOINDEX=1` keeps it out of search. The service was `reach1200`; the owner asked for the
 project's name, so it is `saturation` from 26 Dec 2026, at https://saturation-no2e.onrender.com, with the owner's Supabase behind it
 (set up and checked on 26 Dec 2026). The owner deletes the old service.
+The new version, with sign-in on, has been live since 1 Jan 2027. To connect the domain: Render, Settings, Custom Domains (free plan is fine, 2 per workspace);
+DNS `www` CNAME to saturation-no2e.onrender.com and the root ALIAS, or A 216.24.57.1, with no AAAA; then add `https://saturation.uz` and
+`https://www.saturation.uz` to the Google client's JavaScript origins. The name holds "SAT", so the trademark question below is settled before launch.
 The service sleeps after 15 idle minutes. Without Supabase it then forgets all attempts, and tests are Secret Files (`CONTENT_DIR=/etc/secrets`).
 
 The owner's new Supabase project is in another Google account, so the Supabase tools here do not see it. They show only "CIFS": never touch

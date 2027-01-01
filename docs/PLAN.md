@@ -25,6 +25,7 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 
 ## 2. To'liq test
 - [x] Birinchi modullar: 49 savol (27 Reading and Writing, 22 Math), javoblari ikki marta tekshirilgan. Egasi ko'rib chiqadi
+- [x] Test 2 ning birinchi modullari: yana 49 yangi savol (1.01.2027), fayl egasiga berildi, admin sahifadan yuklaydi
 - [ ] Ikkinchi modullar: osonrog'i va qiyinrog'i, 98 savol
 - [ ] Har bo'limga 3 ta modul: birinchisi, osonroq ikkinchisi, qiyinroq ikkinchisi. Jami 147 savol (81 Reading and Writing, 66 Math); o'quvchi ulardan 98 tasini ishlaydi
 - [ ] Ikkinchi modulni server tanlaydi

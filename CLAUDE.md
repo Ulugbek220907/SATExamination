@@ -48,7 +48,8 @@ change (the editor then offers a copy). A draft may be unfinished: it is kept in
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
 the new Supabase project when it exists. Test 1 (`test-1.json`, the first module of each section, 49 questions) is kept the same way in
-the private artifact "SATuration Test 1"; the second modules are not written yet.
+the private artifact "SATuration Test 1"; the second modules are not written yet. Test 2 (`test-2.json`, 49 new questions, the
+first module of each section) was given to the owner as a file on 1 Jan 2027, to upload on the admin page; "Download" there gives it back.
 
 ## Decided by the owner on 24 Dec 2026
 - Working name **SATuration**, set in one place, `SITE_NAME`. The final name and domain are settled before launch, with the

@@ -5,6 +5,7 @@ Turns the light markup used in question files into safe HTML.
   *...*   italic
   ____    the blank to fill in
   [[...]] underlined, for a question about one sentence
+  \\$      a dollar sign
 
 Everything else is escaped, so a question file cannot inject HTML.
 """
@@ -91,7 +92,7 @@ def tex(source):
 
 
 def inline(text):
-    parts = str(text).split("$")
+    parts = str(text).replace(r"\$", "\0").split("$")
     if len(parts) % 2 == 0:
         raise MarkupError("a $ is not closed")
     out = []
@@ -103,73 +104,4 @@ def inline(text):
         part = re.sub(r"_{4,}", '<span class="blank"><span class="sr-only">blank</span></span>', part)
         part = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", part)
         out.append(re.sub(r"\[\[(.+?)\]\]", r"<u>\1</u>", part))
-    return "".join(out)
-
-
-# -- graphs ----------------------------------------------------------------------------------------------------------
-
-def graph(fig):
-    """An xy-plane with one curve, drawn as SVG. `curve` holds a polynomial's coefficients, highest power first."""
-    x0, x1 = fig["x"]
-    y0, y1 = fig["y"]
-    unit, pad = 30, 16
-    w, h = (x1 - x0) * unit + 2 * pad, (y1 - y0) * unit + 2 * pad + (10 if y0 >= 0 else 0)  # room for the numbers under the axis
-
-    def px(x):
-        return pad + (x - x0) * unit
-
-    def py(y):
-        return pad + (y1 - y) * unit
-
-    def f(x):
-        total = 0
-        for c in fig["curve"]:
-            total = total * x + c
-        return total
-
-    s = [f'<svg class="graph" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(fig["alt"], quote=True)}">', '<g class="g-grid">']
-    s += [f'<path d="M{px(x)} {py(y0)}V{py(y1)}"/>' for x in range(x0, x1 + 1)]
-    s += [f'<path d="M{px(x0)} {py(y)}H{px(x1)}"/>' for y in range(y0, y1 + 1)]
-    s.append(f'</g><path class="g-axis" d="M{px(x0)} {py(0)}H{px(x1)}M{px(0)} {py(y0)}V{py(y1)}"/>')
-    nums = [f'<text x="{px(x)}" y="{py(0) + 17}" text-anchor="middle">{str(x).replace("-", "−")}</text>' for x in range(x0 + 1, x1) if x]
-    nums += [f'<text x="{px(0) - 5}" y="{py(y) + 4}" text-anchor="end">{str(y).replace("-", "−")}</text>' for y in range(y0 + 1, y1) if y]
-    nums.append(f'<text class="g-name" x="{px(x1) - 2}" y="{py(0) - 6}" text-anchor="end">x</text>'
-             f'<text class="g-name" x="{px(0) + 7}" y="{py(y1) + 9}">y</text>')
-    steps = 240
-    points, started = [], False
-    for i in range(steps + 1):
-        x = x0 + (x1 - x0) * i / steps
-        y = f(x)
-        if y0 <= y <= y1:
-            points.append(f"{'L' if started else 'M'}{px(x):.1f} {py(y):.1f}")
-            started = True
-        else:
-            started = False
-    s.append(f'<path class="g-curve" d="{"".join(points)}"/>')
-    s += [f'<circle class="g-dot" cx="{px(x)}" cy="{py(y)}" r="4"/>' for x, y in fig.get("points", [])]
-    s.append('<g class="g-num">' + "".join(nums) + "</g></svg>")  # last, so the curve never covers a number
-    return "".join(s)
-
-
-def bars(fig):
-    """A bar graph, drawn as SVG. `items` holds [label, value] pairs; values are read against the lines, as on paper."""
-    left, top, slot, height = 52, 14, 62, 230
-    items, high, step = fig["items"], fig["max"], fig["step"]
-    w, h = left + slot * len(items) + 10, top + height + 56
-
-    def py(v):
-        return round(top + height * (1 - v / high), 1)
-
-    s = [f'<figure class="chart"><figcaption>{inline(fig["caption"])}</figcaption>'
-         f'<svg class="graph" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(fig["alt"], quote=True)}">']
-    lines = range(0, high + 1, step)
-    s.append('<g class="g-grid">' + "".join(f'<path d="M{left} {py(v)}H{w - 10}"/>' for v in lines) + "</g>")
-    s += [f'<rect class="g-bar" x="{left + slot * i + 13}" y="{py(v)}" width="{slot - 26}" height="{round(top + height - py(v), 1)}"/>'
-          for i, (_, v) in enumerate(items)]
-    s.append(f'<path class="g-axis" d="M{left} {top}V{top + height}H{w - 10}"/><g class="g-num">')
-    s += [f'<text x="{left - 7}" y="{py(v) + 4}" text-anchor="end">{v}</text>' for v in lines]
-    s += [f'<text x="{left + slot * i + slot / 2}" y="{top + height + 18}" text-anchor="middle">{html.escape(name)}</text>'
-          for i, (name, _) in enumerate(items)]
-    s.append(f'<text x="{(left + w - 10) / 2}" y="{h - 8}" text-anchor="middle">{html.escape(fig["x"])}</text>'
-             f'<text transform="translate(13 {top + height / 2}) rotate(-90)" text-anchor="middle">{html.escape(fig["y"])}</text></g></svg></figure>')
-    return "".join(s)
+    return "".join(out).replace("\0", "$")

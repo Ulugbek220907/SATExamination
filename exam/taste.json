@@ -1,0 +1,25 @@
+{
+  "id": "taste",
+  "type": "choice",
+  "skill": "linear-functions",
+  "level": "easy",
+  "graph": {
+    "x": [0, 5],
+    "y": [0, 20],
+    "step": [1, 2],
+    "labels": ["Hours", "Total cost (dollars)"],
+    "curves": ["3x + 4"],
+    "points": [[0, 4], [4, 16]],
+    "alt": "A line that rises from 4 dollars at 0 hours to 16 dollars at 4 hours."
+  },
+  "stem": "The graph shows the total cost, in dollars, of renting a bicycle for $x$ hours. How much does the cost rise with each hour?",
+  "options": {"A": "3 dollars", "B": "4 dollars", "C": "7 dollars", "D": "12 dollars"},
+  "answer": "A",
+  "explanation": ["The line goes from 4 dollars at 0 hours to 16 dollars at 4 hours. That is 12 dollars more in 4 hours, and $12 / 4 = 3$."],
+  "why_wrong": {
+    "B": "4 dollars is the cost at 0 hours. It is paid once.",
+    "C": "7 dollars is the total cost of 1 hour: 4 to start and 3 for the hour.",
+    "D": "12 dollars is what all 4 hours add, not one."
+  },
+  "source": "Written for this site"
+}

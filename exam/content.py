@@ -10,7 +10,7 @@ import os
 import re
 from fractions import Fraction
 
-from . import marking, markup
+from . import figures, marking, markup
 
 SECTIONS = {"rw": "Reading and Writing", "math": "Math"}
 SKILLS = {  # skill: (section, area, name)
@@ -91,11 +91,12 @@ def _table(t):
 def _stimulus(q):
     out = ""
     if q.get("table"):
+        if not isinstance(q["table"], dict):
+            raise markup.MarkupError("table: it must be written as { ... }")
         out += _table(q["table"])
-    if q.get("graph"):
-        out += markup.graph(q["graph"])
-    if q.get("bars"):
-        out += markup.bars(q["bars"])
+    for name in figures.FIGURES:
+        if q.get(name):
+            out += figures.draw(name, q[name])
     out += "".join(f"<p>{markup.inline(p)}</p>" for p in q.get("passage", []))
     if q.get("notes"):
         out += f'<p>{markup.inline(q["notes_intro"])}</p><ul>' + "".join(f"<li>{markup.inline(n)}</li>" for n in q["notes"]) + "</ul>"
@@ -177,6 +178,55 @@ def read(raw):
         except Exception as e:
             problems = [f"The test cannot be drawn ({type(e).__name__}: {e})."]
     return test, problems
+
+
+def preview(q, section):
+    """One question while it is being written: as much of it as can be drawn, and what is missing. For the admin page only."""
+    try:
+        problems = _check_question(q, section)
+    except Exception as e:  # half a question may have any shape
+        problems = [f"its shape is not right ({type(e).__name__}: {e})"]
+
+    def drawn(make):
+        try:
+            return make()
+        except Exception as e:
+            if isinstance(e, markup.MarkupError) and not any(str(e) in p for p in problems):
+                problems.append(f"cannot be drawn: {e}")
+            return ""
+
+    line = lambda text: drawn(lambda: markup.inline(text))  # noqa: E731
+    options, why = (q.get(k) if isinstance(q.get(k), dict) else {} for k in ("options", "why_wrong"))
+    accept, explanation = (q.get(k) if isinstance(q.get(k), list) else [] for k in ("accept", "explanation"))
+    return {"problems": problems, "stimulus": drawn(lambda: _stimulus(q)), "stem": line(q.get("stem") or ""), "type": q.get("type"), "answer": q.get("answer"),
+            "options": [{"key": k, "html": line(options.get(k) or ""), "why": line(why.get(k) or "")} for k in LETTERS] if q.get("type") == "choice" else [],
+            "accept": " or ".join(str(a) for a in accept), "explanation": [line(p) for p in explanation]}
+
+
+def taste():
+    """The one question a visitor may try without an account. It is ours and it is in git, so its answer may be sent along."""
+    with open(os.path.join(os.path.dirname(__file__), "taste.json"), encoding="utf-8") as f:
+        q = json.load(f)
+    problems = _check_question(q, "math")
+    if problems:
+        raise ValueError("taste.json: " + "; ".join(problems))
+    return preview(q, "math")
+
+
+def guide():
+    """How to write a test file, for a person or for an AI that helps the owner. Made from the code, so that it is never out of date."""
+    with open(os.path.join(os.path.dirname(__file__), "example.json"), encoding="utf-8") as f:
+        example = f.read()
+    skills = "\n".join(f"- `{k}` ({s}): {name}" for k, (s, _, name) in SKILLS.items())
+    kinds = "\n".join(f'{s["name"]}:\n```json\n"{s["kind"]}": {json.dumps(s["code"], ensure_ascii=False)}\n```' for s in figures.STARTERS)
+    with open(os.path.join(os.path.dirname(__file__), "guide.md"), encoding="utf-8") as f:
+        return f.read().replace("{{SKILLS}}", skills).replace("{{FIGURES}}", kinds).replace("{{EXAMPLE}}", example.strip())
+
+
+def test_id(test):
+    """The id of a test that may be unfinished, or None."""
+    found = test.get("id") if isinstance(test, dict) else None
+    return found if isinstance(found, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", found) else None
 
 
 def question_ids(test):
@@ -263,7 +313,7 @@ def _check_question(q, section):
     if section == "rw" and not 25 <= _words(q) <= 150:
         bad.append(f"the text is {_words(q)} words long; it must be 25 to 150")
     t = q.get("table")
-    if t and any(len(r) != len(t["head"]) for r in t["rows"]):
+    if isinstance(t, dict) and any(len(r) != len(t["head"]) for r in t["rows"]):
         bad.append("a table row has the wrong number of cells")
     try:
         public_question(q)

@@ -8,6 +8,7 @@ import http.server
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ import tornado.testing
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import server  # noqa: E402
-from exam import content, marking, markup, signin, store  # noqa: E402
+from exam import content, figures, formula, marking, markup, signin, store  # noqa: E402
 
 TEXT = "This passage exists only for the automated tests. It is long enough to pass the length check, because it goes on for a while " \
        "and says nothing at all about anything, which is all that is asked of it."
@@ -65,9 +66,9 @@ class Markup(unittest.TestCase):
 
     def test_underline_and_bars(self):
         self.assertEqual(markup.inline("a [[b <i>]] c"), "a <u>b &lt;i&gt;</u> c")
-        svg = markup.bars({"caption": "<b>", "x": "Time", "y": "%", "max": 60, "step": 20, "items": [["1 <h>", 30]], "alt": '"x"'})
+        svg = figures.bars({"caption": "<b>", "x": "Time", "y": "%", "max": 60, "step": 20, "items": [["1 <h>", 30]], "alt": '"x"'})
         self.assertEqual((svg.count("<rect"), svg.count("<b>"), svg.count("<h>")), (1, 0, 0))
-        self.assertIn('height="115.0"', svg)  # half of the axis
+        self.assertIn('height="115"', svg)  # half of the axis
 
     def test_maths(self):
         self.assertIn("<mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac>", markup.inline(r"$\frac{1}{2}$"))
@@ -76,6 +77,85 @@ class Markup(unittest.TestCase):
         for bad in ("$x", r"$\frac{1$", r"$\nope$", "$^2$"):
             with self.assertRaises(markup.MarkupError):
                 markup.inline(bad)
+
+
+class Figures(unittest.TestCase):
+    """Pictures are drawn from code, and nothing but a picture comes out."""
+
+    def test_formulas(self):
+        cases = {"x^2 - 4x + 3": (5, 8), "-x^2": (3, -9), "y = 3 * 2^x": (3, 24), "2(x+1)(x-1)": (3, 16), "|x - 5|": (2, 3), "2|x|x": (-2, -8), "sqrt(x)/2": (16, 2),
+                 "f(x) = 1/2x": (6, 3), "2^-x": (1, .5), "x²": (3, 9), "sin(pi/2) + x": (0, 1), "||x| - 3|": (1, 2), "2^3^x": (2, 512)}
+        for text, (x, y) in cases.items():
+            self.assertAlmostEqual(formula.read(text)(x), y, msg=text)
+        for text in ("1/x", "ln(x)", "x^-1", "9^9^9^9^9"):
+            self.assertIsNone(formula.read(text)(0), text)
+        for text in ("", "x +", "(x", "x)", "|x", "y", "import os", "__import__('os')", "x = 2", "2 3 @", "x" * 200, 7, None):
+            with self.assertRaises(formula.FormulaError, msg=text):
+                formula.read(text)
+
+    def test_every_starter_is_drawn(self):
+        for s in figures.STARTERS:
+            q = {"id": "q", "type": "typed", "skill": "systems", "level": "easy", "stem": "?", "accept": ["1"], "explanation": ["e"], "source": "s", s["kind"]: s["code"]}
+            out = content.preview(q, "math")
+            self.assertEqual(out["problems"], [], s["name"])
+            self.assertRegex(out["stimulus"], "<svg|<table")
+            self.assertLess(len(json.dumps(s["code"])), 400)  # a picture of the same would be a hundred times larger
+
+    def test_the_curve_is_where_it_should_be(self):
+        """The points are at the right numbers, and the curve goes up to the edge of the plane and not past it."""
+        svg = figures.graph({"x": [-5, 5], "y": [-4, 6], "curves": ["x^2 - 3"], "points": [[0, -3]], "alt": "a"})
+        self.assertIn('cx="166" cy="286"', svg)  # 5 and 9 squares of 30 from the edge of 16
+        path = re.search(r'class="g-curve" d="M([^"]+)"', svg)[1]
+        points = [tuple(map(float, p.split())) for p in path.split("L")]
+        self.assertTrue(all(abs((286 - y) / 30 - ((x - 166) / 30) ** 2) < .02 for x, y in points))
+        self.assertEqual((points[0][1], points[-1][1]), (16, 16))
+        self.assertEqual(figures.graph({"x": [-5, 5], "y": [-4, 4], "curves": ["1/x"], "alt": "a"}).count("M"), 2 + 11 + 9 + 2)  # two branches, never joined
+
+    def test_mistakes_are_named(self):
+        graph = {"x": [-5, 5], "y": [-5, 5], "alt": "a"}
+        for kind, fig, message in (
+                ("graph", {**graph, "alt": ""}, "alt is missing"), ("graph", {**graph, "curves": ["x +"]}, "something more"), ("graph", {**graph, "curves": ["x + 90"]}, "outside"),
+                ("graph", {**graph, "points": [[9, 9]]}, "outside"), ("graph", {**graph, "x": [0, 1e9], "step": [1, 1]}, "larger step"), ("graph", {**graph, "x": [5, -5]}, "smaller number"),
+                ("graph", {**graph, "x": [-1e308, 1e308]}, "graph: "), ("graph", "x^2", "written as"), ("bars", {"caption": "c"}, "x is missing"),
+                ("bars", {"caption": "c", "x": "x", "y": "y", "max": 5, "step": 1, "items": [["a", 9]], "alt": "a"}, "outside the axis"),
+                ("lines", {"caption": "c", "x": "x", "y": "y", "max": 5, "step": 1, "labels": ["a", "b"], "series": [{"values": [1]}], "alt": "a"}, "2 labels but 1"),
+                ("shape", {"points": {"A": [0, 0], "B": [1, 1]}, "lines": ["AZ"], "alt": "a"}, "AZ"), ("shape", {"points": {"A": [0, 0], "B": [1, 0], "C": [1, 1]}, "right": ["BAC"], "alt": "a"}, "not a right angle"),
+                ("drawing", {"svg": "<svg viewBox='0 0 9 9'><g></svg>", "alt": "a"}, "mistake in line 1"), ("drawing", {"svg": "<svg></svg>", "alt": "a"}, "viewBox")):
+            with self.assertRaisesRegex(figures.FigureError, message, msg=(kind, fig)):
+                figures.draw(kind, fig)
+
+    def test_a_drawing_is_only_a_drawing(self):
+        draw = lambda inside: figures.draw("drawing", {"svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="x()">{inside}</svg>', "alt": '"><script>'})  # noqa: E731
+        for inside in ("<script>x()</script>", "<style>*{}</style>", "<foreignObject><p>x</p></foreignObject>", '<image href="https://e.com/a.png"/>', '<a href="https://e.com">x</a>',
+                       "<animate/>", '<use href="#a"/>', '<h:script xmlns:h="http://www.w3.org/1999/xhtml">x()</h:script>', '<rect fill="url(https://e.com/a)"/>', '<rect style="fill:url(//e.com/a)"/>',
+                       '<rect id="a b"/>', "<g>" * 40 + "</g>" * 40):
+            with self.assertRaises(figures.FigureError, msg=inside):
+                draw(inside)
+        with self.assertRaises(figures.FigureError):
+            figures.draw("drawing", {"svg": '<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg viewBox="0 0 9 9"><text>&a;</text></svg>', "alt": "a"})
+        out = draw('<defs><marker id="m"/></defs><!-- note --><line x1="0" onclick="x()" class="top" style="stroke:red;position:fixed" marker-end="url(#m)" data-x="1"/><text>1 &lt; 2&nbsp;&amp; &#60;b&#62;</text><title>t</title>')
+        self.assertNotRegex(out, r"onclick|onload|class=.top|position|data-x|<script|<b>|<title|note")
+        self.assertIn('stroke="red"', out)
+        self.assertIn("1 &lt; 2\xa0&amp; &lt;b&gt;", out)
+        name = re.search(r'marker id="(d\w+-m)"', out)[1]
+        self.assertIn(f"url(#{name})", out)
+        self.assertNotIn(name, draw('<defs><marker id="m"/></defs>'))  # two drawings on one page do not share names
+
+    def test_the_question_for_visitors(self):
+        q = content.taste()
+        with open(os.path.join(ROOT, "exam", "taste.json"), encoding="utf-8") as f:
+            raw = json.load(f)
+        cost = formula.read(raw["graph"]["curves"][0])
+        self.assertTrue(all(cost(x) == y for x, y in raw["graph"]["points"]))
+        rise = {cost(x + 1) - cost(x) for x in range(5)}
+        self.assertEqual([k for k, v in raw["options"].items() if {float(v.split()[0])} == rise], [q["answer"]])
+
+    def test_the_guide_is_whole(self):
+        text = content.guide()
+        self.assertNotIn("{{", text)
+        for word in [*content.SKILLS, *figures.FIGURES]:
+            self.assertIn(f"`{word}`", text.replace('"', "`"), word)
+        self.assertEqual(markup.inline(r"\$5 and $x$").count("$"), 1)
 
 
 class Content(unittest.TestCase):
@@ -101,13 +181,20 @@ class Content(unittest.TestCase):
         with open(os.path.join(ROOT, "exam", "example.json"), "rb") as f:
             example = f.read()
         self.assertEqual(content.read(example)[1], [])
+        whole = json.loads(example)  # with a figure of every kind
+        whole["modules"][1]["questions"] += [{"id": f"f{i}", "type": "typed", "skill": "systems", "level": "easy", "stem": "?", "accept": ["1"], "explanation": ["e"], "source": "s", s["kind"]: s["code"]}
+                                             for i, s in enumerate(figures.STARTERS)]
+        self.assertEqual(content.check(whole), [])
         self.assertEqual(content.read(b"\xef\xbb\xbf" + example)[1], [])  # as Windows Notepad saves it
         self.assertIn("Line 2", content.read(b'{"id": "x",\n oops}')[1][0])
         for raw in (b"", b"\xff\xfe\x00", b"[]", b"null", b"7", b"[" * 100000, b'{"modules": 5}', b'{"modules": [5]}', b'{"modules": [{"section": [], "questions": {}}]}'):
             self.assertTrue(content.read(raw)[1], raw[:20])
         rng = random.Random(3)
-        for _ in range(400):  # one value of a sound file replaced with something of another kind
-            t = json.loads(example)
+        for turn in range(800):  # one value of a sound file replaced with something of another kind
+            t = json.loads(json.dumps(whole))
+            if turn % 2:
+                t["modules"][1]["questions"] = [rng.choice(t["modules"][1]["questions"][3:])]
+                t["modules"].pop(0)
             place = t
             while True:
                 keys = list(place) if isinstance(place, dict) else list(range(len(place)))
@@ -120,6 +207,10 @@ class Content(unittest.TestCase):
             self.assertIsInstance(problems, list)
             if not problems:
                 content.review(test, {})
+            for m in t["modules"] if isinstance(t, dict) and isinstance(t.get("modules"), list) else []:
+                for q in m["questions"] if isinstance(m, dict) and isinstance(m.get("questions"), list) else []:
+                    if isinstance(q, dict):
+                        self.assertIsInstance(content.preview(q, "math")["problems"], list)
 
     def test_folder_from_the_host(self):
         """On Render the tests are secret files, in a folder of their own."""
@@ -418,8 +509,9 @@ class AdminPage(Accounts):
 
     def test_only_the_owner(self):
         paths = [("/api/admin/tests", None), ("/api/admin/file?save=publish", {**fixture(), "id": "new"}), ("/api/admin/tests/t", None),
-                 ("/api/admin/tests/t", {"published": False}), ("/api/admin/example", None)]
-        self.assertEqual([self.call(*p)[0] for p in paths], [401] * 5)
+                 ("/api/admin/tests/t", {"published": False}), ("/api/admin/example", None), ("/api/admin/guide", None), ("/api/admin/preview", {"section": "rw", "question": {}}),
+                 ("/api/admin/file?save=draft", {**fixture(), "id": "new"})]
+        self.assertEqual([self.call(*p)[0] for p in paths], [401] * 8)
         self.sign_in()
         for path in paths:
             code, _, r = self.call(*path)
@@ -454,6 +546,36 @@ class AdminPage(Accounts):
         self.assertEqual(self.db.rows["new"]["body"], new)
         big = self.fetch("/api/admin/file", method="POST", body=b"x" * (server.MAX_TEST + 1), headers={"Content-Type": "application/json", "Cookie": f"session={self.jar['session']}"})
         self.assertNotEqual(big.code, 200)
+
+    def test_write_it_on_the_site(self):
+        """A draft may be unfinished. It is kept, students do not see it, and it cannot push out a test they have."""
+        self.owner()
+        draft = {"id": "d", "title": "Draft", "modules": [{"section": "math", "seconds": 60, "questions": [{"id": "m1", "type": "choice"}]}]}
+        answer = self.call("/api/admin/file?save=draft", draft)[1]
+        self.assertTrue(answer["saved"] and "m1: stem is missing" in answer["problems"])
+        self.assertEqual((self.on_the_site(), self.call("/api/admin/tests/d")[1]), (["t"], draft))
+        row = next(t for t in self.call("/api/admin/tests")[1]["tests"] if t["id"] == "d")
+        self.assertEqual((row["title"], row["published"], "test" in row, row["left"]), ("Draft", False, False, 5))
+        self.assertEqual([self.call("/api/attempts", {"test": "d"})[0], self.call("/api/admin/tests/d", {"published": True})[0]], [404, 404])
+        self.assertFalse(self.call("/api/admin/file?save=publish", draft)[1].get("saved"))
+        self.assertFalse(self.call("/api/admin/file?save=draft", {**draft, "id": "../x"})[1]["saved"])
+        self.assertEqual(self.call("/api/admin/file?save=draft", {**draft, "id": "t"})[0], 409)  # it is on the site
+        self.assertEqual(self.call("/api/attempts", {"test": "t"})[0], 200)
+        self.call("/api/admin/tests/t", {"published": False})
+        self.assertEqual(self.call("/api/admin/file?save=draft", {**draft, "id": "t"})[0], 409)  # it was taken
+        self.assertEqual(self.db.rows["t"]["body"], fixture())
+        half = self.call("/api/admin/preview", {"section": "math", "question": {"type": "choice", "stem": "$x^2$ <b>", "options": {"A": "$x"}, "graph": {"x": 5}}})[1]
+        self.assertIn("<msup>", half["stem"])
+        self.assertNotIn("<b>", half["stem"])
+        self.assertTrue(half["problems"])
+        for body in ({"section": "x", "question": {}}, {"section": "rw", "question": []}, {"section": [], "question": {}}, {}):
+            self.assertEqual(self.call("/api/admin/preview", body)[0], 400)
+
+    def test_a_visitor_sees_one_question(self):
+        taste = self.call("/api/config")[1]["taste"]
+        self.assertEqual((taste["answer"], len(taste["options"]), "<svg" in taste["stimulus"]), ("A", 4, True))
+        self.sign_in()
+        self.assertIsNone(self.call("/api/config")[1]["taste"])
 
     def test_a_test_in_use(self):
         self.sign_in()

@@ -1,4 +1,4 @@
-/** The owner's page: add a test from a JSON file, hide it, show it, keep a copy. The server checks who is asking and what is in the file. */
+/** The owner's page: write a test here or add one from a JSON file, hide it, show it, keep a copy. The server checks who is asking and what is in the file. */
 (function () {
   "use strict";
   const { esc } = window.examScreen;
@@ -17,6 +17,7 @@
     return data;
   }
 
+  window.adminCall = call;
   window.siteAdmin = async function (main, { refresh }) {
     let file = null, skills = [];
     try {
@@ -31,28 +32,52 @@
 
     function frame() {
       main.innerHTML = `<section class="add"><h2>Add a test</h2>
-          <p>Choose a JSON file. It is checked first, and nothing changes on the site until you publish it.</p>
-          <p class="act"><label class="btn pick">Choose a file<input type="file" accept=".json,application/json"></label><a href="/api/admin/example" download>Download an example</a></p>
+          <form class="new"><label for="new-title">Name of the test</label><div><input id="new-title" maxlength="80" required autocomplete="off" placeholder="Test 2"><button class="btn">Write it here</button></div></form>
+          <p class="act"><label class="btn line pick">Upload a JSON file<input type="file" accept=".json,application/json"></label><a href="/api/admin/guide" download>Guide to the file, for you or an AI</a><a href="/api/admin/example" download>Example file</a></p>
+          <p class="keep">Nothing changes on the site until you publish.</p>
           <div class="outcome" role="status"></div></section>
         <h2>Tests</h2><p class="x-error" role="alert"></p><ul class="list shelf"></ul>
         <details class="skills"><summary>Skill names for the file</summary><table><thead><tr><th scope="col">In the file</th><th scope="col">On the results page</th></tr></thead>
-          <tbody>${skills.map((s) => `<tr><td><code>${esc(s.key)}</code></td><td>${esc(s.name)} (${s.section === "Math" ? "math" : "rw"})</td></tr>`).join("")}</tbody></table></details>`;
+          <tbody>${skills.map((s) => `<tr><td><code>${esc(s.key)}</code></td><td>${esc(s.name)} (${s.section})</td></tr>`).join("")}</tbody></table></details>`;
       const input = main.querySelector("input[type=file]");
+      main.querySelector(".new").onsubmit = create;
       input.onchange = () => { file = input.files[0]; input.value = ""; if (file) send(""); }; // emptied, so that the same file can be chosen again after a correction
     }
 
+    /** A new test starts as a hidden draft with both sections, as long as in the exam, and opens in the editor. */
+    async function create(e) {
+      e.preventDefault();
+      const title = main.querySelector("#new-title").value.trim(), error = main.querySelector(".x-error"), button = e.target.querySelector("button");
+      const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "test";
+      if (!title) return;
+      error.textContent = "";
+      button.disabled = true;
+      try {
+        const taken = (await call("tests")).tests.map((t) => t.id);
+        let id = base;
+        for (let n = 2; taken.includes(id); n += 1) id = `${base}-${n}`;
+        const first = (kind) => [{ id: `${kind}-${Math.random().toString(36).slice(2, 8)}`, type: "choice" }];
+        const r = await call("file?save=draft", JSON.stringify({ id, title, modules: [{ section: "rw", seconds: 1920, questions: first("rw") }, { section: "math", seconds: 2100, questions: first("m") }] }));
+        if (!r.saved) throw new Error(r.problems[0]);
+        location.hash = `#/admin/edit/${id}`;
+      } catch (err) {
+        error.textContent = err.message;
+        button.disabled = false;
+      }
+    }
+
     function list(tests) {
-      main.querySelector(".shelf").innerHTML = tests.map((t) => `<li><div><h2>${esc(t.test ? t.test.title : t.id)}</h2>
-          <p>${t.test ? `${names(t.test)}. ${t.test.minutes} minutes.` : `Not shown, there is a mistake in it: ${esc(t.problems[0])}`}</p>
-          <p class="meta"><b class="${t.published ? "on" : ""}">${t.published ? "On the site" : "Hidden"}</b> <code>${esc(t.id)}</code> Saved on ${day(t.updated)}</p></div>
-          ${t.test ? `<div class="does">${t.published ? "" : `<button class="btn line" data-a="start" data-test="${esc(t.id)}">Try</button>`}
+      main.querySelector(".shelf").innerHTML = tests.map((t) => `<li><div><h2>${esc(t.title)}</h2>
+          <p>${t.test ? `${names(t.test)}. ${t.test.minutes} minutes.` : `${t.published ? "Not shown, there is a mistake in it" : `${t.left} ${t.left === 1 ? "thing" : "things"} left to finish`}: ${esc(t.problems[0])}`}</p>
+          <p class="meta"><b class="${t.published ? "on" : ""}">${t.published ? "On the site" : t.test ? "Hidden" : "Draft"}</b> <code>${esc(t.id)}</code> Saved on ${day(t.updated)}</p></div>
+          <div class="does"><a class="btn line" href="#/admin/edit/${esc(t.id)}">Edit</a>${t.test && !t.published ? `<button class="btn line" data-a="start" data-test="${esc(t.id)}">Try</button>` : ""}
             <a class="btn line" href="/api/admin/tests/${esc(t.id)}" download>Download</a>
-            <button class="btn line" data-show="${esc(t.id)}" data-on="${t.published ? "" : "1"}">${t.published ? "Hide" : "Publish"}</button></div>` : ""}</li>`).join("") || "<li><p>There are no tests yet.</p></li>";
+            ${t.test ? `<button class="btn line" data-show="${esc(t.id)}" data-on="${t.published ? "" : "1"}">${t.published ? "Hide" : "Publish"}</button>` : ""}</div></li>`).join("") || "<li><p>There are no tests yet.</p></li>";
     }
 
     /** Sends the file to be checked, or, with `save`, to be kept. The server checks it again before it keeps it. */
     async function send(save) {
-      const box = main.querySelector(".outcome"), buttons = main.querySelectorAll(".add .btn");
+      const box = main.querySelector(".outcome"), buttons = main.querySelectorAll(".add button");
       buttons.forEach((b) => { b.disabled = true; });
       if (!save) box.innerHTML = "<p>Checking the file…</p>";
       try {

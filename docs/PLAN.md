@@ -45,6 +45,8 @@ Tekshirildi (24.12.2026): grantning rasmiy matni, College Board'ning nom qoidala
 - [ ] Alohida hosting va baza (narxi oldindan aytiladi)
 - [x] Google (Gmail) bilan kirish: kod tayyor va sinalgan. Yoqilgach har bir test uchun kirish kerak, natijalar hisobda saqlanadi
 - [x] Kirish yoqildi (1.01.2027): `GOOGLE_CLIENT_ID` Render'da. Haqiqiy hisob bilan birinchi kirishni egasi sinaydi
+- [x] Kirmaganlar uchun alohida bosh sahifa (1.01.2027): sarlavha, bitta asosiy tugma, ikki bo'lim va hisobsiz sinab ko'riladigan bitta savol
+- [x] Testni admin panelning o'zida yozish (1.01.2027): forma, jonli ko'rinish, qoralama. Grafik va chizmalar rasm emas, kod: formula, diagramma, shakl yoki SVG
 - [ ] `saturation.uz` domenini ulash (egasi 1.01.2027 da sotib oldi, keyinroq ulanadi). Undan oldin: nomda "SAT" borligi uchun College Board ruxsati yoki boshqa nom
 - [x] Admin sahifa: egasi testni JSON fayl qilib yuklaydi, sayt tekshirib Supabase'ga saqlaydi (31.12.2026). Yoqish uchun Render'ga `ADMIN_EMAILS` qo'yiladi
 - [ ] Keyinroq, kerak bo'lsa: email kodi bilan kirish (xat yuborish xizmati kerak)

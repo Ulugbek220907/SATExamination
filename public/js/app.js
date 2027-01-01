@@ -64,7 +64,38 @@
     if (document.readyState === "complete") watch(); else addEventListener("load", watch, { once: true });
   }
 
+  /** Before signing in: what the site is, laid out as TestDay's first page, and one question to try at once. */
+  function welcome() {
+    document.body.classList.remove("in-exam");
+    const tests = sorted(), count = tests.reduce((n, t) => n + t.questions, 0), per = new Map(), q = config.taste;
+    tests.forEach((t) => t.sections.forEach((x) => per.set(x.name, (per.get(x.name) || 0) + x.questions)));
+    const how = { "Reading and Writing": "A short text and one question about it", Math: "Graphs, formulas and typed answers" };
+    app.innerHTML = `<div class="page home guest">${head("")}<main class="panel hero"><div class="lattice" aria-hidden="true"></div>
+      <p class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</p>
+      <div class="rows"><h1>Practice like it’s exam day</h1>
+        <p class="act">${store.get(CURRENT) ? '<button class="btn big" data-a="resume">Continue your test</button>' : '<button class="btn big" data-a="signin">Sign in and start</button>'}${q ? '<button class="btn line big" data-a="try">Try one question</button>' : ""}</p>
+        <ul>${[...per].map(([name, n]) => `<li><h2>${esc(name)}</h2><p><b>${n} questions</b><span>${how[name] || ""}</span></p></li>`).join("")}</ul></div>
+      <div class="branch" aria-hidden="true"></div></main>
+      ${q ? `<section class="panel try" aria-labelledby="try"><div class="try-in"><div class="try-say"><h2 id="try">Try one question</h2><p>You do not need an account for this one.</p></div>
+        <div class="sheet"><div class="x-text">${q.stimulus}</div><div class="try-q"><p class="x-stem">${q.stem}</p>
+          <div class="picks">${q.options.map((o) => `<button data-pick="${o.key}"><b>${o.key}</b><span>${o.html}</span></button>`).join("")}</div><div class="told" role="status"></div></div></div></div></section>` : ""}${foot()}</div>`;
+    sway(app.querySelector(".branch"));
+    top();
+  }
+
+  /** The visitor's answer: marked at once, with the reason, as on the results page. */
+  function picked(key) {
+    const q = config.taste, right = key === q.answer, mine = q.options.find((o) => o.key === key);
+    app.querySelectorAll("[data-pick]").forEach((b) => {
+      b.className = b.dataset.pick === q.answer ? "key" : b.dataset.pick === key ? "mine" : "";
+      b.disabled = true;
+    });
+    app.querySelector(".told").innerHTML = `<p><strong>${right ? "Correct." : `The answer is ${q.answer}.`}</strong> ${right ? "" : mine.why}</p>${q.explanation.map((p) => `<p>${p}</p>`).join("")}
+      <p class="act"><button class="btn" data-a="signin">Sign in for the full tests</button></p>`;
+  }
+
   function home() {
+    if (config.google && !config.user) return welcome();
     document.body.classList.remove("in-exam");
     const tests = sorted(), open = store.get(CURRENT), openTest = store.get(CURRENT_TEST), known = tests.some((t) => t.id === openTest);
     const count = tests.reduce((n, t) => n + t.questions, 0);
@@ -77,7 +108,7 @@
       <h1 class="lead">${tests.length ? `${tests.length} timed ${tests.length === 1 ? "test" : "tests"} for the digital SAT® exam, ${count} questions. Every answer is explained.` : "Practice for the digital SAT® exam. The first test is on its way."}</h1>
       <div class="rows"><p class="x-error" role="alert"></p><ul>
         ${open && !known ? '<li><h2>Your open test</h2><p>The clock is still running.</p><button class="btn" data-a="resume">Continue</button></li>' : ""}${tests.map(row).join("")}</ul>
-        ${config.user ? "" : `<p class="note">${config.google ? "Sign in with Google to start. Your results are kept in your account." : "Your results stay in this browser."}</p>`}</div>
+        ${config.user ? "" : '<p class="note">Your results stay in this browser.</p>'}</div>
       <div class="branch" aria-hidden="true"></div></main>${foot()}</div>`;
     sway(app.querySelector(".branch"));
     top();
@@ -205,7 +236,6 @@
         try {
           config.user = (await api.signIn(credential)).user;
           app.querySelectorAll(".enter").forEach((x) => { x.outerHTML = account(); });
-          app.querySelectorAll(".note").forEach((x) => x.remove());
           box.close();
         } catch (e) {
           error.textContent = e.message;
@@ -231,15 +261,26 @@
   }
 
   /** The owner's page, in a file of its own that students never load. */
-  function admin() {
-    const mine = turn, main = page("", "Admin", "<p>Loading…</p>");
-    const draw = () => { if (mine === turn) window.siteAdmin(main, { refresh: async () => { config = await api.config(); } }); };
-    if (window.siteAdmin) return draw();
-    const script = document.createElement("script");
-    script.src = "js/admin.js";
-    script.onload = draw;
-    script.onerror = () => sorry(main, new Error("There is no connection."));
-    return document.head.append(script);
+  async function admin(part, id) {
+    const mine = turn, main = page("", part === "edit" ? "Edit a test" : "Admin", "<p>Loading…</p>");
+    if (part === "edit") app.querySelector(".page").classList.add("editing");
+    const need = (src) => new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error("There is no connection.")); };
+      return document.head.append(script);
+    });
+    try {
+      await need("js/admin.js");
+      if (part === "edit") await need("js/editor.js");
+    } catch (e) {
+      return sorry(main, e);
+    }
+    if (mine !== turn) return undefined;
+    const tools = { refresh: async () => { config = await api.config(); }, retitle };
+    return part === "edit" ? window.siteEditor(main, id, tools) : window.siteAdmin(main, tools);
   }
 
   // -- moving about ----------------------------------------------------------------------------------------------------
@@ -289,19 +330,27 @@
   }
 
   function route() {
-    const [, name, id] = location.hash.split("/");
+    const [, name, id, more] = location.hash.split("/");
     if (name === "test") return signedIn(resume, "Sign in to continue").then((ok) => { if (!ok) go("#/"); }).catch((e) => sorry(page("", "", ""), e));
     leave();
     turn += 1;
     if (name === "tests") return tests();
-    if (name === "admin") return admin();
+    if (name === "admin") return admin(id, more);
     if (name === "results" && id) return results(id);
     return home();
   }
 
   app.addEventListener("click", async (e) => {
+    const pick = e.target.closest("[data-pick]");
+    if (pick) return picked(pick.dataset.pick);
     const b = e.target.closest("[data-a]");
     if (!b) return;
+    if (b.dataset.a === "try") {
+      const y = app.querySelector(".try").getBoundingClientRect().top + window.scrollY;
+      if (window.siteScroll) window.siteScroll.scrollTo(y); else window.scrollTo(0, y);
+      app.querySelector("[data-pick]").focus({ preventScroll: true });
+      return;
+    }
     if (b.dataset.a === "again") return route();
     const ask = b.closest(".ask");
     if (ask) ask.close();
@@ -314,7 +363,7 @@
       if (what === "start-new") await signedIn(start, "Sign in to start");
       if (what === "resume") await signedIn(resume, "Sign in to continue");
       if (what === "signin" && (await signIn())) route();
-      if (what === "signout") { await api.signOut(); config.user = null; route(); }
+      if (what === "signout") { await api.signOut(); config.user = null; config = await api.config(); route(); }
       b.disabled = false; // still on the page if the question above was asked
     } catch (err) {
       b.disabled = false;

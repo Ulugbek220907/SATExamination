@@ -15,7 +15,10 @@ our question plan are in [docs/SPEC.md](docs/SPEC.md).
 | Test files: format, checks, what the browser may see | `exam/content.py` |
 | Admin page (`#/admin`): the owner uploads a test as a JSON file; it is checked and kept in Supabase; hide, try, download | `public/js/admin.js`, `/api/admin/` in `server.py`, `exam/example.json` |
 | Marking of typed answers by value | `exam/marking.py` |
-| Question markup: `$...$` maths to MathML, xy-graphs and bar graphs to SVG, `[[...]]` underlined; no library to download | `exam/markup.py` |
+| Question markup: `$...$` maths to MathML, `[[...]]` underlined, `\$` a dollar sign; no library to download | `exam/markup.py` |
+| Figures are code, never image files (the owner's wish, 1 Jan 2027: it saves storage): graphs by formula, scatterplots, bar and line graphs, shapes, or any SVG code, cleaned. `STARTERS` has an example of each | `exam/figures.py`, `exam/formula.py` |
+| Writing a test on the site (`#/admin/edit/<id>`): form, live preview, drafts; the guide to the file format for the owner or an AI | `public/js/editor.js`, `exam/guide.md` |
+| The question a visitor may try without an account (ours, in git on purpose) | `exam/taste.json` |
 | Attempts: Supabase when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set (tests come from there too), SQLite otherwise | `exam/store.py`, `supabase/schema.sql` |
 | One SQL file with the tables and all tests, for the owner to paste into Supabase; a rehearsal on a real local Postgres | `scripts/make_setup_sql.py`, `scripts/rehearse_supabase.sh` |
 | Ornament (suzani, medallion, bands), drawn by code | `scripts/make_ornaments.py`, `public/img/` |
@@ -40,7 +43,7 @@ the `users` table must be in Supabase first (`supabase/schema.sql`). Without the
 cookie (`visitor`) ties a browser to its attempts; the first sign-in moves those to the account. The signed cookie's key comes from
 `SUPABASE_SECRET_KEY`, so changing that key signs everyone out. Admins are the Google addresses in
 `ADMIN_EMAILS` (Render), so the admin page needs `GOOGLE_CLIENT_ID` too. A test that students have taken can be corrected, but its question ids may not
-change. The page checks a file's shape, not whether its answers are right or whose questions they are: the content rules below still hold. Still to do before launch: Privacy and Terms pages, and deleting an account on request.
+change (the editor then offers a copy). A draft may be unfinished: it is kept in `tests` with `published` false, and never replaces a test that is on the site or was taken. The page checks a file's shape, not whether its answers are right or whose questions they are: the content rules below still hold. Still to do before launch: Privacy and Terms pages, and deleting an account on request.
 
 **The questions are not in git** (`content/*.json` is ignored, and a test checks it). The 10 samples are in the owner's
 private artifact "SATuration": the JSON block with the id `data` has the questions, keys and explanations. Move them to
@@ -59,6 +62,8 @@ the private artifact "SATuration Test 1"; the second modules are not written yet
 - The footer on every page: the big name on the horizon and the owner's caravan picture (made with Google Flow, sky cut out,
   `public/img/caravan*.webp`) passing in front of it. The owner did not want the other generated pictures. TestDay's bands (stars, vine,
   arches) are used on all pages at the owner's wish.
+- Two first pages (1 Jan 2027). Signed in: the test rows, as the owner's screenshot shows. Not signed in: `welcome()` in `app.js`, laid out as TestDay's public
+  page: a headline, one main button, the two sections, then one question to try, on lapis that runs into the footer.
 - The home page follows TestDay's layout (a quiet third on the left, test rows on the right), one screen and the footer. The
   owner had the plate, the exam facts, the large suzani and the meander taken off it. The owner also
   rejected a drawn flower with the score in it (26 Dec 2026) and made the pomegranate branch on the left in Google Flow (`public/img/pomegranate.webp`, white cut out); it
